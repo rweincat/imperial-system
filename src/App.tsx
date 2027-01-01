@@ -20,11 +20,10 @@ export default function App() {
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <div className="mx-auto max-w-5xl px-6 py-12">
         <header className="border-b border-zinc-800 pb-8">
-          <div className="flex items-center gap-3 text-amber-400">
+          <div className="flex items-center gap-2.5 text-amber-400">
             <Crown className="h-7 w-7" />
-            <span className="text-sm font-medium tracking-[0.2em] uppercase">Russian Imperial Empire</span>
+            <h1 className="text-3xl font-semibold tracking-tight text-white">ImperialSystem</h1>
           </div>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">ImperialSystem</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
             Minecraft Paper 1.21.4 플러그인과 JDA 6 내장 Discord 봇을 통합한 계급·왕위 계승·위치 공개·RGB 칭호 시스템 프로젝트입니다.
             전체 Gradle 소스와 문서는 <code className="text-amber-300">/ImperialSystem/</code> 경로에 생성되어 있습니다.

@@ -55,6 +55,12 @@ public class VerificationCommand implements CommandExecutor, TabCompleter {
         if (sub.equalsIgnoreCase("인증") || sub.equalsIgnoreCase("verify")) {
             UUID uuid = player.getUniqueId();
             String name = player.getName();
+            if (!plugin.getConfigManager().isRequireGameCode()) {
+                player.sendMessage(MessageFormatter.info("현재 코드 없이 바로 연동됩니다. 접속한 상태로 Discord에서 ")
+                        .append(Component.text("!마크 " + name, TextColor.color(0xFFD166), TextDecoration.BOLD))
+                        .append(Component.text(" 를 입력하세요.", NamedTextColor.WHITE)));
+                return true;
+            }
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 VerificationManager.IssueResult result = verificationManager.issueCode(uuid, name);
                 Bukkit.getScheduler().runTask(plugin, () -> {

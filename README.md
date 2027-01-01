@@ -38,7 +38,7 @@
    - `plugins/ImperialSystem/config.yml`에 토큰 · 서버 ID · 채널 ID(2개) · 역할 ID(4개) 입력 후 재시작
 
 4. **최초 연동 및 세팅**
-   - 게임 내 `/제국 인증` → Discord `!마크 <닉네임> <6자리코드>`
+   - 마인크래프트 접속 상태로 Discord `!마크 <닉네임>` *(코드 방식은 `require-game-code: true`)*
    - 관리자: `!임명 차르 @사용자`, `!리스트`
 
 ---

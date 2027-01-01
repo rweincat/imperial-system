@@ -93,7 +93,7 @@ public class ConfigManager {
         verificationEnabled = cfg.getBoolean("verification.enabled", true);
         codeExpirationMinutes = Math.max(1, cfg.getInt("verification.code-expiration-minutes", 5));
         defaultRank = Rank.parseOrDefault(cfg.getString("verification.default-rank", "SUBJECT"), Rank.SUBJECT);
-        requireGameCode = cfg.getBoolean("verification.require-game-code", true);
+        requireGameCode = cfg.getBoolean("verification.require-game-code", false);
         maxFailedAttempts = Math.max(1, cfg.getInt("verification.max-failed-attempts", 5));
         lockoutMinutes = Math.max(1, cfg.getInt("verification.lockout-minutes", 5));
 

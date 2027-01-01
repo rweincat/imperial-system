@@ -1,5 +1,7 @@
 package pet.imperial.system.verification;
 
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import pet.imperial.system.ImperialSystem;
 import pet.imperial.system.config.ConfigManager;
 import pet.imperial.system.database.DatabaseManager;
@@ -8,6 +10,7 @@ import pet.imperial.system.database.VerificationRepository;
 import pet.imperial.system.database.model.PlayerRecord;
 import pet.imperial.system.database.model.VerificationCode;
 import pet.imperial.system.ranks.Rank;
+import pet.imperial.system.util.MessageFormatter;
 import pet.imperial.system.util.TimeUtil;
 
 import java.nio.charset.StandardCharsets;
@@ -20,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
 public class VerificationManager {
@@ -31,6 +35,9 @@ public class VerificationManager {
         public static VerifyResult fail(String message) {
             return new VerifyResult(false, message, null);
         }
+    }
+
+    private record OnlinePlayerSnapshot(UUID uuid, String name) {
     }
 
     private static class RateLimitState {
@@ -155,6 +162,94 @@ public class VerificationManager {
             recordFailedAttempt(discordId, now);
         }
         return result;
+    }
+
+    public VerifyResult verifyOnlineWithoutCode(String discordId, String minecraftName) {
+        if (!configManager.isVerificationEnabled()) {
+            return VerifyResult.fail("현재 계정 인증 기능이 비활성화되어 있습니다.");
+        }
+        if (minecraftName == null || minecraftName.isBlank()) {
+            return VerifyResult.fail("연동할 Minecraft 닉네임을 입력하세요.");
+        }
+
+        Optional<OnlinePlayerSnapshot> onlineOpt = findOnlinePlayerSafely(minecraftName.trim());
+        if (onlineOpt.isEmpty()) {
+            return VerifyResult.fail("현재 서버에 접속 중인 `" + minecraftName.trim()
+                    + "` 플레이어를 찾을 수 없습니다. 먼저 마인크래프트 서버에 접속한 뒤 다시 `!마크 " + minecraftName.trim() + "`를 입력하세요.");
+        }
+
+        OnlinePlayerSnapshot online = onlineOpt.get();
+        long now = TimeUtil.nowEpochMillis();
+
+        // Ensure player row exists before opening the atomic linking transaction
+        playerRepository.upsertJoin(online.uuid(), online.name(), now);
+
+        VerifyResult result = databaseManager.transaction(conn -> {
+            Optional<PlayerRecord> existingByDiscord = playerRepository.findByDiscordId(conn, discordId);
+            if (existingByDiscord.isPresent()) {
+                return VerifyResult.fail("이미 다른 Minecraft 계정(" + existingByDiscord.get().minecraftName() + ")과 연결된 Discord 계정입니다.");
+            }
+
+            Optional<PlayerRecord> targetOpt = playerRepository.findByUuid(conn, online.uuid());
+            if (targetOpt.isEmpty()) {
+                return VerifyResult.fail("플레이어 정보를 불러오지 못했습니다. 잠시 후 다시 시도하세요.");
+            }
+
+            PlayerRecord target = targetOpt.get();
+            if (target.verified() || target.discordId() != null) {
+                return VerifyResult.fail("해당 Minecraft 계정은 이미 다른 Discord 사용자와 연결되어 있습니다.");
+            }
+
+            Rank initialRank = configManager.getDefaultRank();
+            verificationRepository.markUsedAndDelete(conn, target.uuid(), now);
+            playerRepository.linkDiscordAccount(conn, target.uuid(), discordId, initialRank, now);
+            PlayerRecord linked = playerRepository.findByUuid(conn, target.uuid()).orElseThrow();
+            return new VerifyResult(true,
+                    linked.minecraftName() + " 계정과 성공적으로 연동되었습니다. 기본 계급 **" + initialRank.getDisplayName() + "**이(가) 부여되었습니다.",
+                    linked);
+        });
+
+        if (result.success()) {
+            discordRateLimits.remove(discordId);
+            PlayerRecord linked = result.linkedPlayer();
+            if (linked != null) {
+                applyPostVerificationSync(linked);
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    Player p = Bukkit.getPlayer(linked.uuid());
+                    if (p != null && p.isOnline()) {
+                        p.sendMessage(MessageFormatter.success(
+                                "Discord 계정과 연동되었습니다. 계급: " + linked.rank().getDisplayName()));
+                    }
+                });
+            }
+        }
+        return result;
+    }
+
+    private Optional<OnlinePlayerSnapshot> findOnlinePlayerSafely(String targetName) {
+        if (Bukkit.isPrimaryThread()) {
+            return lookupOnlineSnapshot(targetName);
+        }
+        try {
+            return Bukkit.getScheduler().callSyncMethod(plugin, () -> lookupOnlineSnapshot(targetName))
+                    .get(5, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            logger.warning("[Verify] 온라인 플레이어 확인 중 인터럽트 발생");
+            return Optional.empty();
+        } catch (Exception ex) {
+            logger.warning("[Verify] 온라인 플레이어 확인 중 예외: " + ex.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private Optional<OnlinePlayerSnapshot> lookupOnlineSnapshot(String targetName) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getName().equalsIgnoreCase(targetName)) {
+                return Optional.of(new OnlinePlayerSnapshot(player.getUniqueId(), player.getName()));
+            }
+        }
+        return Optional.empty();
     }
 
     private void applyPostVerificationSync(PlayerRecord linked) {

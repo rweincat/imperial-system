@@ -152,10 +152,21 @@ public class DiscordCommandHandler extends ListenerAdapter {
 
         if (parts.length == 2) {
             String mcName = parts[1].trim();
+            Optional<PlayerRecord> recOpt = playerRepository.findByMinecraftName(mcName);
+
+            if (!configManager.isRequireGameCode() && (recOpt.isEmpty() || !recOpt.get().verified())) {
+                VerifyResult result = plugin.getVerificationManager().verifyOnlineWithoutCode(event.getAuthor().getId(), mcName);
+                if (result.success()) {
+                    reply(event, "✅ " + result.message());
+                } else {
+                    reply(event, "❌ " + result.message());
+                }
+                return;
+            }
+
             Member caller = event.getMember();
             boolean isAdmin = isAdmin(caller);
 
-            Optional<PlayerRecord> recOpt = playerRepository.findByMinecraftName(mcName);
             if (recOpt.isEmpty()) {
                 reply(event, "❌ `" + mcName + "` 플레이어 기록을 찾을 수 없습니다.");
                 return;
@@ -188,7 +199,10 @@ public class DiscordCommandHandler extends ListenerAdapter {
             return;
         }
 
-        reply(event, "사용법: `!마크 <마인크래프트닉네임> <인증코드>` 또는 `!마크 <마인크래프트닉네임>`");
+        String usage = configManager.isRequireGameCode()
+                ? "사용법: `!마크 <마인크래프트닉네임> <인증코드>` 또는 `!마크 <마인크래프트닉네임>`"
+                : "사용법: `!마크 <마인크래프트닉네임>` (서버 접속 중인 미인증 계정은 바로 연동됩니다)";
+        reply(event, usage);
     }
 
     private void handleAppoint(MessageReceivedEvent event, String[] parts) {
@@ -308,7 +322,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
             sb.append("\n");
         }
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("제국 계급별 인원 현황")
+                .setTitle("계급목록")
                 .setDescription(sb.toString().trim())
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
@@ -342,7 +356,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
         }
 
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("제국 황실 현황")
+                .setTitle("왕실")
                 .setDescription(sb.toString().trim())
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
@@ -383,7 +397,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
                     .append(" (").append(rec.deathCause()).append(", ").append(time).append(")\n");
         }
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("제국 왕위 계승 연대기 (최근 10건)")
+                .setTitle("연대기")
                 .setDescription(sb.toString().trim())
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
@@ -408,10 +422,17 @@ public class DiscordCommandHandler extends ListenerAdapter {
     }
 
     private void sendHelp(MessageReceivedEvent event) {
-        String help = """
-                **계정 인증**
+        String verifySection = configManager.isRequireGameCode()
+                ? """
                 • `!마크 <닉네임> <인증코드>` — Minecraft 계정 최초 연동
                 • `!마크 <닉네임>` — 인증 여부 및 계급 조회
+                """
+                : """
+                • `!마크 <닉네임>` — 접속 중인 미인증 계정 즉시 연동 / 인증된 계정 상태 조회
+                """;
+        String help = """
+                **계정 인증**
+                """ + verifySection + """
                 
                 **조회**
                 • `!계급 @사용자` — 대상 계급 조회
@@ -423,10 +444,10 @@ public class DiscordCommandHandler extends ListenerAdapter {
                 **관리자 전용**
                 • `!임명 <차르|귀족|신민|농노> @사용자`
                 • `!박탈 <차르|귀족|신민|농노> @사용자`
-                • `!리스트` — 제국 인원 명부 채널 생성 및 즉시 갱신
+                • `!리스트` — 인원 명부 채널 생성 및 즉시 갱신
                 """;
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("ImperialSystem 명령어 안내")
+                .setTitle("명령어")
                 .setDescription(help)
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();

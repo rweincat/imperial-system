@@ -20,7 +20,8 @@ verification:
   enabled: true
   code-expiration-minutes: 5
   default-rank: SUBJECT
-  require-game-code: true
+  # false: 접속 중인 미인증 계정을 `!마크 <닉네임>`으로 즉시 연동 / true: `/제국 인증` 6자리 코드 필수
+  require-game-code: false
   max-failed-attempts: 5
   lockout-minutes: 5
 
