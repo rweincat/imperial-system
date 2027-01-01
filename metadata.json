@@ -1,0 +1,6 @@
+{
+  "name": "ImperialSystem",
+  "description": "Minecraft Paper Plugin and embedded Discord Bot project for the Russian Imperial rank and succession system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

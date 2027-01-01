@@ -1,0 +1,94 @@
+# ImperialSystem Configuration Template
+# 주의: 실제 Bot 토큰이 입력된 config.yml은 절대 Git 저장소에 커밋하지 마세요.
+
+discord:
+  enabled: true
+  token: "YOUR_BOT_TOKEN"
+  guild-id: "YOUR_DISCORD_SERVER_ID"
+
+  channels:
+    announcements: "ANNOUNCEMENT_CHANNEL_ID"
+    succession: "SUCCESSION_CHANNEL_ID"
+
+  roles:
+    tsar: "TSAR_ROLE_ID"
+    noble: "NOBLE_ROLE_ID"
+    subject: "SUBJECT_ROLE_ID"
+    serf: "SERF_ROLE_ID"
+
+verification:
+  enabled: true
+  code-expiration-minutes: 5
+  default-rank: SUBJECT
+  require-game-code: true
+  max-failed-attempts: 5
+  lockout-minutes: 5
+
+ranks:
+  tsar:
+    max-members: 1
+    effects:
+      - type: LUCK
+        amplifier: 1
+      - type: SPEED
+        amplifier: 1
+
+  noble:
+    max-members: 2
+    effects:
+      - type: LUCK
+        amplifier: 0
+      - type: STRENGTH
+        amplifier: 0
+
+  subject:
+    max-members: -1
+    effects: []
+
+  serf:
+    max-members: 2
+    effects:
+      - type: SLOWNESS
+        amplifier: 0
+
+succession:
+  enabled: true
+  former-tsar-rank: SUBJECT
+  player-kill: KILLER
+  other-death: RANDOM
+  candidate-requirement: ONLINE_VERIFIED_PLAYERS
+  no-candidate-policy: WAIT_FOR_NEXT_ELIGIBLE_JOIN
+
+  generation:
+    first: 1
+    increment-on-every-new-tsar: true
+
+location:
+  enabled: true
+  announce-on-join: true
+  interval-minutes: 60
+  coordinate-precision: BLOCK
+  public-announcement: true
+  timezone: Asia/Seoul
+
+nametag:
+  enabled: true
+  sync-discord-role-colors: true
+  show-rank: true
+  show-player-name: true
+  use-rgb-text-display: true
+  y-offset: 0.35
+  view-range: 1.0
+
+registry:
+  enabled: true
+  channel-name: "제국-인원명부"
+  auto-create: true
+  update-interval-minutes: 5
+  update-immediately-on-change: true
+  include-offline-players: true
+  suppress-mentions: true
+
+database:
+  type: SQLITE
+  file: "data.db"

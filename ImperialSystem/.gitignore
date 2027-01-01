@@ -1,0 +1,29 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IntelliJ IDEA / Eclipse / VSCode
+.idea/
+*.iml
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+.vscode/
+
+# Build outputs & runtime data
+*.jar
+*.db
+*.db-shm
+*.db-wal
+*.log
+logs/
+run/
+plugins/
+
+# Sensitive server config (keep src/main/resources/config.yml template only)
+/config.yml
+**/plugins/**/config.yml
+.env
