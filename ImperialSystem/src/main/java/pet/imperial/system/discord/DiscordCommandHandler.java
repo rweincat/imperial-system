@@ -208,11 +208,18 @@ public class DiscordCommandHandler extends ListenerAdapter {
     }
 
     private void handleAppoint(MessageReceivedEvent event, String[] parts) {
-        if (!requireAdmin(event)) {
+        boolean isAdmin = isAdmin(event.getMember());
+        boolean isTsar = isTsar(event.getMember());
+        if (!isAdmin && !isTsar) {
+            reply(event, "⛔ 이 명령어는 **차르** 또는 Discord 서버 관리자(Administrator)만 실행할 수 있습니다.");
             return;
         }
         String actorTag = event.getAuthor().getName();
         if (parts.length == 1) {
+            if (!isAdmin) {
+                reply(event, "⛔ 무작위 차르 선출은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `신민` · `농노`를 임명/박탈할 수 있습니다.)");
+                return;
+            }
             RankChangeResult result = plugin.getRankManager().appointRandomTsar(actorTag);
             if (!result.success()) {
                 reply(event, "❌ " + result.message());
@@ -227,12 +234,16 @@ public class DiscordCommandHandler extends ListenerAdapter {
             return;
         }
         if (parts.length < 3) {
-            reply(event, "사용법: `!임명` (무작위 차르 선출) 또는 `!임명 <차르|귀족|신민|농노> @사용자`");
+            reply(event, "사용법: `!임명 <귀족|신민|농노> @사용자` (관리자: `!임명`, `!임명 차르 @사용자` 가능)");
             return;
         }
         Optional<Rank> rankOpt = Rank.fromKoreanOrCode(parts[1]);
         if (rankOpt.isEmpty()) {
             reply(event, "❌ 올바르지 않은 계급입니다. (`차르`, `귀족`, `신민`, `농노`)");
+            return;
+        }
+        if (rankOpt.get() == Rank.TSAR && !isAdmin) {
+            reply(event, "⛔ 차르 임명은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `신민` · `농노`를 임명/박탈할 수 있습니다.)");
             return;
         }
         List<User> mentionedUsers = event.getMessage().getMentions().getUsers();
@@ -254,6 +265,14 @@ public class DiscordCommandHandler extends ListenerAdapter {
             return;
         }
 
+        if (!isAdmin) {
+            Optional<PlayerRecord> existingTarget = playerRepository.findByDiscordId(targetUser.getId());
+            if (existingTarget.isPresent() && existingTarget.get().rank() == Rank.TSAR) {
+                reply(event, "⛔ 차르 계급 변경은 서버 관리자(Administrator)만 실행할 수 있습니다.");
+                return;
+            }
+        }
+
         RankChangeResult result = plugin.getRankManager().appointByDiscord(targetUser.getId(), rankOpt.get(), actorTag);
         if (!result.success()) {
             reply(event, "❌ " + result.message());
@@ -269,22 +288,29 @@ public class DiscordCommandHandler extends ListenerAdapter {
             } else {
                 plugin.getDiscordAnnouncementManager().sendRankChangeAnnouncement(
                         result.targetRecord(), result.previousRank(), result.newRank(),
-                        result.tsarGeneration(), "임명", actorTag, result.throneBecameVacant());
+                        result.tsarGeneration(), isAdmin ? "임명" : "차르 임명", actorTag, result.throneBecameVacant());
             }
         }
     }
 
     private void handleRevoke(MessageReceivedEvent event, String[] parts) {
-        if (!requireAdmin(event)) {
+        boolean isAdmin = isAdmin(event.getMember());
+        boolean isTsar = isTsar(event.getMember());
+        if (!isAdmin && !isTsar) {
+            reply(event, "⛔ 이 명령어는 **차르** 또는 Discord 서버 관리자(Administrator)만 실행할 수 있습니다.");
             return;
         }
         if (parts.length < 3) {
-            reply(event, "사용법: `!박탈 <차르|귀족|신민|농노> @사용자`");
+            reply(event, "사용법: `!박탈 <귀족|농노> @사용자` (관리자: `!박탈 차르 @사용자` 가능)");
             return;
         }
         Optional<Rank> rankOpt = Rank.fromKoreanOrCode(parts[1]);
         if (rankOpt.isEmpty()) {
             reply(event, "❌ 올바르지 않은 계급입니다. (`차르`, `귀족`, `신민`, `농노`)");
+            return;
+        }
+        if (rankOpt.get() == Rank.TSAR && !isAdmin) {
+            reply(event, "⛔ 차르 박탈은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `농노`를 박탈할 수 있습니다.)");
             return;
         }
         List<User> mentionedUsers = event.getMessage().getMentions().getUsers();
@@ -487,10 +513,13 @@ public class DiscordCommandHandler extends ListenerAdapter {
                 • `!왕위공석` — 왕위 공석 여부 확인
                 • `!연대기` — 최근 왕위 계승 연대기 조회
                 
+                **차르 / 관리자**
+                • `!임명 <귀족|신민|농노> @사용자`
+                • `!박탈 <귀족|농노> @사용자`
+                
                 **관리자 전용**
                 • `!임명` — 기존 차르 제외 인증된 인원 중 무작위 차르 선출
-                • `!임명 <차르|귀족|신민|농노> @사용자`
-                • `!박탈 <차르|귀족|신민|농노> @사용자`
+                • `!임명 차르 @사용자` / `!박탈 차르 @사용자`
                 • `!리스트` — 인원 명부 채널 생성 및 즉시 갱신
                 • `!역할점검` — Discord 역할 ID·권한·위치 점검
                 • `!초기화` — 차르 대수 초기화 및 전원 신민 전환
@@ -512,6 +541,22 @@ public class DiscordCommandHandler extends ListenerAdapter {
 
     private boolean isAdmin(Member member) {
         return member != null && member.hasPermission(Permission.ADMINISTRATOR);
+    }
+
+    private boolean isTsar(Member member) {
+        if (member == null) {
+            return false;
+        }
+        String tsarRoleId = configManager.getRoleId(Rank.TSAR);
+        if (ConfigManager.isValidSnowflake(tsarRoleId)) {
+            boolean hasRole = member.getRoles().stream().anyMatch(r -> r.getId().equals(tsarRoleId));
+            if (hasRole) {
+                return true;
+            }
+        }
+        return playerRepository.findByDiscordId(member.getId())
+                .map(rec -> rec.verified() && rec.rank() == Rank.TSAR)
+                .orElse(false);
     }
 
     private void reply(MessageReceivedEvent event, String text) {

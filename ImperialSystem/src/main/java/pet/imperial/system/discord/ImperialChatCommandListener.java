@@ -85,11 +85,16 @@ public class ImperialChatCommandListener implements Listener {
     }
 
     private void handleAppoint(Player sender, boolean isAdmin, String actorTag, String[] parts) {
-        if (!isAdmin) {
-            sendError(sender, "이 명령어는 서버 관리자만 사용할 수 있습니다.");
+        boolean isTsar = isTsar(sender);
+        if (!isAdmin && !isTsar) {
+            sendError(sender, "이 명령어는 차르 또는 서버 관리자만 사용할 수 있습니다.");
             return;
         }
         if (parts.length == 1) {
+            if (!isAdmin) {
+                sendError(sender, "무작위 차르 선출은 서버 관리자만 사용할 수 있습니다. (차르는 귀족·신민·농노 임명 가능)");
+                return;
+            }
             RankChangeResult result = plugin.getRankManager().appointRandomTsar(actorTag);
             if (!result.success()) {
                 sendError(sender, result.message());
@@ -104,7 +109,7 @@ public class ImperialChatCommandListener implements Listener {
             return;
         }
         if (parts.length < 3) {
-            sendInfo(sender, "사용법: !임명 (무작위 차르) | !임명 <차르|귀족|신민|농노> <닉네임>");
+            sendInfo(sender, "사용법: !임명 <귀족|신민|농노> <닉네임> (관리자: !임명, !임명 차르 <닉네임>)");
             return;
         }
         Optional<Rank> rankOpt = Rank.fromKoreanOrCode(parts[1]);
@@ -112,10 +117,18 @@ public class ImperialChatCommandListener implements Listener {
             sendError(sender, "올바르지 않은 계급입니다. (차르, 귀족, 신민, 농노)");
             return;
         }
+        if (rankOpt.get() == Rank.TSAR && !isAdmin) {
+            sendError(sender, "차르 임명은 서버 관리자만 사용할 수 있습니다. (차르는 귀족·신민·농노 임명 가능)");
+            return;
+        }
         String targetName = parts[2].trim();
         Optional<PlayerRecord> targetOpt = playerRepository.findByMinecraftName(targetName);
         if (targetOpt.isEmpty() || !targetOpt.get().verified() || targetOpt.get().discordId() == null) {
             sendError(sender, targetName + " 플레이어는 아직 Discord 연동이 되어 있지 않습니다.");
+            return;
+        }
+        if (!isAdmin && targetOpt.get().rank() == Rank.TSAR) {
+            sendError(sender, "차르 계급 변경은 서버 관리자만 사용할 수 있습니다.");
             return;
         }
         RankChangeResult result = plugin.getRankManager().appointByDiscord(
@@ -133,23 +146,28 @@ public class ImperialChatCommandListener implements Listener {
             } else {
                 plugin.getDiscordAnnouncementManager().sendRankChangeAnnouncement(
                         result.targetRecord(), result.previousRank(), result.newRank(),
-                        result.tsarGeneration(), "임명", actorTag, result.throneBecameVacant());
+                        result.tsarGeneration(), isAdmin ? "임명" : "차르 임명", actorTag, result.throneBecameVacant());
             }
         }
     }
 
     private void handleRevoke(Player sender, boolean isAdmin, String actorTag, String[] parts) {
-        if (!isAdmin) {
-            sendError(sender, "이 명령어는 서버 관리자만 사용할 수 있습니다.");
+        boolean isTsar = isTsar(sender);
+        if (!isAdmin && !isTsar) {
+            sendError(sender, "이 명령어는 차르 또는 서버 관리자만 사용할 수 있습니다.");
             return;
         }
         if (parts.length < 3) {
-            sendInfo(sender, "사용법: !박탈 <차르|귀족|신민|농노> <닉네임>");
+            sendInfo(sender, "사용법: !박탈 <귀족|농노> <닉네임> (관리자: !박탈 차르 <닉네임>)");
             return;
         }
         Optional<Rank> rankOpt = Rank.fromKoreanOrCode(parts[1]);
         if (rankOpt.isEmpty()) {
             sendError(sender, "올바르지 않은 계급입니다. (차르, 귀족, 신민, 농노)");
+            return;
+        }
+        if (rankOpt.get() == Rank.TSAR && !isAdmin) {
+            sendError(sender, "차르 박탈은 서버 관리자만 사용할 수 있습니다. (차르는 귀족·농노 박탈 가능)");
             return;
         }
         String targetName = parts[2].trim();
@@ -297,9 +315,15 @@ public class ImperialChatCommandListener implements Listener {
         String help = """
                 인게임 '!' 명령어
                 • !계급 [닉네임] | !계급목록 | !왕실 | !왕위공석 | !연대기
-                • [관리자] !임명 (무작위 차르) | !임명 <계급> <닉네임>
-                • [관리자] !박탈 <계급> <닉네임> | !초기화 | !리스트 | !역할점검""";
+                • [차르/관리자] !임명 <귀족|신민|농노> <닉네임> | !박탈 <귀족|농노> <닉네임>
+                • [관리자] !임명 (무작위 차르) | !임명/박탈 차르 <닉네임> | !초기화 | !리스트 | !역할점검""";
         sendInfo(sender, help);
+    }
+
+    private boolean isTsar(Player player) {
+        return playerRepository.findByUuid(player.getUniqueId())
+                .map(rec -> rec.verified() && rec.rank() == Rank.TSAR)
+                .orElse(false);
     }
 
     private String stripMarkdown(String text) {
