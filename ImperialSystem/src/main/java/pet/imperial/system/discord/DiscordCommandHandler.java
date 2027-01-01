@@ -79,6 +79,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
                 case "!왕위공석" -> handleVacancy(event);
                 case "!연대기" -> handleHistory(event);
                 case "!리스트" -> handleRegistry(event);
+                case "!역할점검" -> handleRoleCheck(event);
                 case "!도움말", "!명령어" -> sendHelp(event);
                 default -> {
                     // Ignore unrelated '!' messages from other bots/users
@@ -435,6 +436,22 @@ public class DiscordCommandHandler extends ListenerAdapter {
         }
     }
 
+    private void handleRoleCheck(MessageReceivedEvent event) {
+        if (!requireAdmin(event)) {
+            return;
+        }
+        if (plugin.getDiscordRoleManager() == null) {
+            reply(event, "❌ 역할 관리자가 초기화되지 않았습니다.");
+            return;
+        }
+        String report = plugin.getDiscordRoleManager().buildRoleDiagnosticReport();
+        EmbedBuilder embed = new EmbedBuilder()
+                .setTitle("역할 점검")
+                .setDescription(report)
+                .setColor(new Color(IMPERIAL_GOLD));
+        event.getChannel().sendMessageEmbeds(embed.build()).queue();
+    }
+
     private void sendHelp(MessageReceivedEvent event) {
         String verifySection = configManager.isRequireGameCode()
                 ? """
@@ -460,6 +477,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
                 • `!임명 <차르|귀족|신민|농노> @사용자`
                 • `!박탈 <차르|귀족|신민|농노> @사용자`
                 • `!리스트` — 인원 명부 채널 생성 및 즉시 갱신
+                • `!역할점검` — Discord 역할 ID·권한·위치 점검
                 """;
         EmbedBuilder embed = new EmbedBuilder()
                 .setTitle("명령어")

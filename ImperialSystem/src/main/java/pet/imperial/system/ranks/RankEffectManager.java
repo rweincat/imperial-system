@@ -37,9 +37,32 @@ public class RankEffectManager {
             Bukkit.getScheduler().runTask(plugin, () -> applyRankEffects(player, rank));
             return;
         }
-        clearManagedEffects(player);
         List<EffectSpec> specs = configManager.getRankEffects(rank);
+
+        // Remove only managed infinite effects that are no longer part of this rank
+        Set<PotionEffectType> managedTypes = collectManagedTypes();
+        for (PotionEffectType type : managedTypes) {
+            PotionEffect existing = player.getPotionEffect(type);
+            if (existing == null || !existing.isInfinite()) {
+                continue;
+            }
+            boolean keepSame = false;
+            for (EffectSpec spec : specs) {
+                if (spec.type().equals(type) && existing.getAmplifier() == spec.amplifier()) {
+                    keepSame = true;
+                    break;
+                }
+            }
+            if (!keepSame) {
+                player.removePotionEffect(type);
+            }
+        }
+
         for (EffectSpec spec : specs) {
+            PotionEffect existing = player.getPotionEffect(spec.type());
+            if (existing != null && existing.isInfinite() && existing.getAmplifier() == spec.amplifier()) {
+                continue;
+            }
             PotionEffect effect = new PotionEffect(
                     spec.type(),
                     PotionEffect.INFINITE_DURATION,

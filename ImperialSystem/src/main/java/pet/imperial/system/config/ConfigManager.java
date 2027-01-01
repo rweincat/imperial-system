@@ -81,13 +81,13 @@ public class ConfigManager {
 
         discordEnabled = cfg.getBoolean("discord.enabled", true);
         discordToken = sanitize(cfg.getString("discord.token", ""));
-        discordGuildId = sanitize(cfg.getString("discord.guild-id", ""));
-        announcementChannelId = sanitize(cfg.getString("discord.channels.announcements", ""));
-        successionChannelId = sanitize(cfg.getString("discord.channels.succession", ""));
+        discordGuildId = sanitizeId(cfg.getString("discord.guild-id", ""));
+        announcementChannelId = sanitizeId(cfg.getString("discord.channels.announcements", ""));
+        successionChannelId = sanitizeId(cfg.getString("discord.channels.succession", ""));
 
         roleIds.clear();
         for (Rank rank : Rank.values()) {
-            roleIds.put(rank, sanitize(cfg.getString("discord.roles." + rank.getConfigKey(), "")));
+            roleIds.put(rank, sanitizeId(cfg.getString("discord.roles." + rank.getConfigKey(), "")));
         }
 
         verificationEnabled = cfg.getBoolean("verification.enabled", true);
@@ -216,6 +216,21 @@ public class ConfigManager {
 
     private String sanitize(String raw) {
         return raw == null ? "" : raw.trim();
+    }
+
+    private String sanitizeId(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String cleaned = raw.trim()
+                .replace("\u200B", "")
+                .replace("\uFEFF", "");
+        if (cleaned.startsWith("<@&") && cleaned.endsWith(">")) {
+            cleaned = cleaned.substring(3, cleaned.length() - 1);
+        } else if (cleaned.startsWith("<#") && cleaned.endsWith(">")) {
+            cleaned = cleaned.substring(2, cleaned.length() - 1);
+        }
+        return cleaned.trim();
     }
 
     public boolean isDiscordEnabled() {

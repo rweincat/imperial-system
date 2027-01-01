@@ -156,7 +156,10 @@ public class VerificationManager {
             discordRateLimits.remove(discordId);
             PlayerRecord linked = result.linkedPlayer();
             if (linked != null) {
-                applyPostVerificationSync(linked);
+                String warn = applyPostVerificationSync(linked);
+                if (warn != null) {
+                    return new VerifyResult(true, result.message() + "\n⚠️ Discord 역할 지급 실패: " + warn, linked);
+                }
             }
         } else {
             recordFailedAttempt(discordId, now);
@@ -213,7 +216,7 @@ public class VerificationManager {
             discordRateLimits.remove(discordId);
             PlayerRecord linked = result.linkedPlayer();
             if (linked != null) {
-                applyPostVerificationSync(linked);
+                String warn = applyPostVerificationSync(linked);
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     Player p = Bukkit.getPlayer(linked.uuid());
                     if (p != null && p.isOnline()) {
@@ -221,6 +224,9 @@ public class VerificationManager {
                                 "Discord 계정과 연동되었습니다. 계급: " + linked.rank().getDisplayName()));
                     }
                 });
+                if (warn != null) {
+                    return new VerifyResult(true, result.message() + "\n⚠️ Discord 역할 지급 실패: " + warn, linked);
+                }
             }
         }
         return result;
@@ -252,7 +258,8 @@ public class VerificationManager {
         return Optional.empty();
     }
 
-    private void applyPostVerificationSync(PlayerRecord linked) {
+    private String applyPostVerificationSync(PlayerRecord linked) {
+        String roleWarning = null;
         try {
             plugin.getRankEffectManager().applyRankEffects(linked.uuid(), linked.rank());
             if (plugin.getNametagManager() != null) {
@@ -260,7 +267,10 @@ public class VerificationManager {
             }
             if (plugin.getDiscordRoleManager() != null && linked.discordId() != null) {
                 int gen = plugin.getImperialRepository().getState().tsarGeneration();
-                plugin.getDiscordRoleManager().syncMemberRank(linked.discordId(), linked.rank(), gen);
+                var roleResult = plugin.getDiscordRoleManager().syncMemberRank(linked.discordId(), linked.rank(), gen);
+                if (!roleResult.success()) {
+                    roleWarning = roleResult.errorMessage();
+                }
             }
             if (plugin.getDiscordRegistryManager() != null && configManager.isRegistryUpdateImmediately()) {
                 plugin.getDiscordRegistryManager().requestRefresh("verification");
@@ -271,6 +281,7 @@ public class VerificationManager {
         } catch (Exception ex) {
             logger.warning("[Verify] 인증 후 동기화 처리 중 예외: " + ex.getMessage());
         }
+        return roleWarning;
     }
 
     public int purgeExpiredCodes() {

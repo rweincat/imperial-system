@@ -152,7 +152,12 @@ public class RankManager {
         });
 
         if (result.success() && !result.unchanged()) {
-            applyPostChangeSideEffects(result, actorTag);
+            String warn = applyPostChangeSideEffects(result, actorTag);
+            if (warn != null) {
+                return new RankChangeResult(true, false, result.message() + "\n⚠️ Discord 역할 지급 실패: " + warn,
+                        result.previousRank(), result.newRank(), result.targetRecord(), result.displacedTsar(),
+                        result.tsarGeneration(), result.throneBecameVacant());
+            }
         }
         return result;
     }
@@ -234,7 +239,12 @@ public class RankManager {
         });
 
         if (result.success() && !result.unchanged()) {
-            applyPostChangeSideEffects(result, actorTag);
+            String warn = applyPostChangeSideEffects(result, actorTag);
+            if (warn != null) {
+                return new RankChangeResult(true, false, result.message() + "\n⚠️ Discord 역할 지급 실패: " + warn,
+                        result.previousRank(), result.newRank(), result.targetRecord(), result.displacedTsar(),
+                        result.tsarGeneration(), result.throneBecameVacant());
+            }
         }
         return result;
     }
@@ -287,7 +297,12 @@ public class RankManager {
         });
 
         if (result.success() && !result.unchanged()) {
-            applyPostChangeSideEffects(result, actorTag);
+            String warn = applyPostChangeSideEffects(result, actorTag);
+            if (warn != null) {
+                return new RankChangeResult(true, false, result.message() + "\n⚠️ Discord 역할 지급 실패: " + warn,
+                        result.previousRank(), result.newRank(), result.targetRecord(), result.displacedTsar(),
+                        result.tsarGeneration(), result.throneBecameVacant());
+            }
         }
         return result;
     }
@@ -301,7 +316,8 @@ public class RankManager {
                 : state.tsarGeneration();
     }
 
-    public void applyPostChangeSideEffects(RankChangeResult result, String actorTag) {
+    public String applyPostChangeSideEffects(RankChangeResult result, String actorTag) {
+        String roleWarning = null;
         try {
             if (result.displacedTsar() != null) {
                 PlayerRecord displaced = result.displacedTsar();
@@ -310,7 +326,11 @@ public class RankManager {
                     plugin.getNametagManager().updatePlayer(displaced.uuid());
                 }
                 if (plugin.getDiscordRoleManager() != null && displaced.discordId() != null) {
-                    plugin.getDiscordRoleManager().syncMemberRank(displaced.discordId(), displaced.rank(), result.tsarGeneration());
+                    var displacedRes = plugin.getDiscordRoleManager().syncMemberRank(
+                            displaced.discordId(), displaced.rank(), result.tsarGeneration());
+                    if (!displacedRes.success()) {
+                        roleWarning = displacedRes.errorMessage();
+                    }
                 }
             }
 
@@ -321,7 +341,11 @@ public class RankManager {
                     plugin.getNametagManager().updatePlayer(target.uuid());
                 }
                 if (plugin.getDiscordRoleManager() != null && target.discordId() != null) {
-                    plugin.getDiscordRoleManager().syncMemberRank(target.discordId(), target.rank(), result.tsarGeneration());
+                    var targetRes = plugin.getDiscordRoleManager().syncMemberRank(
+                            target.discordId(), target.rank(), result.tsarGeneration());
+                    if (!targetRes.success()) {
+                        roleWarning = targetRes.errorMessage();
+                    }
                 }
             }
 
@@ -342,5 +366,6 @@ public class RankManager {
         } catch (Exception ex) {
             logger.warning("[Rank] 계급 변경 후 부가 동기화 처리 중 예외: " + ex.getMessage());
         }
+        return roleWarning;
     }
 }

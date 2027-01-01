@@ -30,14 +30,28 @@ ranks:
     max-members: 1
     effects:
       - type: LUCK
-        amplifier: 1
+        amplifier: 2
       - type: SPEED
         amplifier: 1
+      - type: HASTE
+        amplifier: 1
+      - type: STRENGTH
+        amplifier: 0
+      - type: RESISTANCE
+        amplifier: 0
+      - type: REGENERATION
+        amplifier: 0
+      - type: HEALTH_BOOST
+        amplifier: 2
 
   noble:
     max-members: 2
     effects:
       - type: LUCK
+        amplifier: 1
+      - type: SPEED
+        amplifier: 0
+      - type: HASTE
         amplifier: 0
       - type: STRENGTH
         amplifier: 0
