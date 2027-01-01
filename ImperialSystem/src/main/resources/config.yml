@@ -65,6 +65,8 @@ ranks:
     effects:
       - type: SLOWNESS
         amplifier: 0
+      - type: MINING_FATIGUE
+        amplifier: 0
 
 succession:
   enabled: true

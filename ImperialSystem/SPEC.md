@@ -110,7 +110,7 @@
 | 1 | 차르 | Царь | 1명 | 행운 III (`LUCK`, 2), 신속 II (`SPEED`, 1), 성급함 II (`HASTE`, 1), 힘 I (`STRENGTH`, 0), 저항 I (`RESISTANCE`, 0), 재생 I (`REGENERATION`, 0), 생명력 강화 III (`HEALTH_BOOST`, 2) |
 | 2 | 귀족 | Дворяне | 2명 | 행운 II (`LUCK`, 1), 신속 I (`SPEED`, 0), 성급함 I (`HASTE`, 0), 힘 I (`STRENGTH`, 0) |
 | 3 | 신민 | Подданные | 무제한 | 없음 |
-| 4 | 농노 | Крепостные | 2명 | 구속 I (`SLOWNESS`, amp 0) |
+| 4 | 농노 | Крепостные | 2명 | 구속 I (`SLOWNESS`, 0), 채굴 피로 I (`MINING_FATIGUE`, 0) |
 
 - 플레이어는 항상 **단 하나의 계급**만 보유한다.
 - 귀족/농노 정원 초과 시 임명을 거부한다 (DB 트랜잭션 내 검사).
