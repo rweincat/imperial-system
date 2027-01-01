@@ -86,8 +86,9 @@ public class SuccessionListener implements Listener {
     public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
         if (plugin.getNametagManager() != null) {
+            plugin.getNametagManager().removeDisplayOnly(player);
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (player.isOnline()) {
+                if (player.isOnline() && !player.isDead()) {
                     plugin.getNametagManager().updatePlayer(player.getUniqueId());
                 }
             }, 2L);
@@ -121,6 +122,9 @@ public class SuccessionListener implements Listener {
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player victim = event.getEntity();
         UUID victimUuid = victim.getUniqueId();
+        if (plugin.getNametagManager() != null) {
+            plugin.getNametagManager().removeDisplayOnly(victim);
+        }
         DeathCauseResolver.Resolution resolution = deathCauseResolver.resolve(event);
         List<UUID> onlineSnapshot = successorSelector.snapshotOnlinePlayerUuids();
 

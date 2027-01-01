@@ -70,7 +70,10 @@ public class NametagManager {
         if (!configManager.isNametagEnabled() || !configManager.isUseRgbTextDisplay()) {
             return;
         }
-        runOnMainThread(this::ensureHideTagTeam);
+        runOnMainThread(() -> {
+            ensureHideTagTeam();
+            removeOrphanedDisplays();
+        });
     }
 
     private void ensureHideTagTeam() {
@@ -125,6 +128,11 @@ public class NametagManager {
                 }
                 TextColor color = roleColorManager.getColor(displayRank);
                 applyTabListName(player, displayRank, generation, color);
+                if (player.isDead() || !player.isValid()) {
+                    // Never spawn or attach a TextDisplay to a dead player (causes floating corpse tags)
+                    removeDisplayOnly(player);
+                    return;
+                }
                 if (configManager.isUseRgbTextDisplay()) {
                     applyDisplay(player, displayRank, generation);
                 }
@@ -140,6 +148,10 @@ public class NametagManager {
     }
 
     private void applyDisplay(Player player, Rank rank, int tsarGeneration) {
+        if (player.isDead() || !player.isValid()) {
+            removeDisplayOnly(player);
+            return;
+        }
         TextColor color = roleColorManager.getColor(rank);
         Component text = buildComponent(player.getName(), rank, tsarGeneration, color);
 
@@ -233,7 +245,7 @@ public class NametagManager {
         }
     }
 
-    public void removePlayer(Player player) {
+    public void removeDisplayOnly(Player player) {
         if (player == null) {
             return;
         }
@@ -253,8 +265,31 @@ public class NametagManager {
             if (hideTagTeam != null && hideTagTeam.hasEntry(player.getName())) {
                 hideTagTeam.removeEntry(player.getName());
             }
+        });
+    }
+
+    public void removePlayer(Player player) {
+        if (player == null) {
+            return;
+        }
+        runOnMainThread(() -> {
+            removeDisplayOnly(player);
             player.playerListName(null);
         });
+    }
+
+    public void removeOrphanedDisplays() {
+        if (!Bukkit.isPrimaryThread()) {
+            runOnMainThread(this::removeOrphanedDisplays);
+            return;
+        }
+        for (var world : Bukkit.getWorlds()) {
+            for (TextDisplay td : world.getEntitiesByClass(TextDisplay.class)) {
+                if (isOwnedDisplay(td) && td.getVehicle() == null) {
+                    td.remove();
+                }
+            }
+        }
     }
 
     public void cleanupAll() {
@@ -278,6 +313,13 @@ public class NametagManager {
                 hideTagTeam.removeEntry(player.getName());
             }
             player.playerListName(null);
+        }
+        for (var world : Bukkit.getWorlds()) {
+            for (TextDisplay td : world.getEntitiesByClass(TextDisplay.class)) {
+                if (isOwnedDisplay(td)) {
+                    td.remove();
+                }
+            }
         }
     }
 
