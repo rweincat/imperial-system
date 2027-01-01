@@ -12,6 +12,9 @@ import pet.imperial.system.database.model.SuccessionRecord.SuccessionMethod;
 import pet.imperial.system.history.ImperialHistoryManager;
 import pet.imperial.system.util.TimeUtil;
 
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -42,6 +45,7 @@ public class RankManager {
     private final RankCapacityManager capacityManager;
     private final RankEffectManager effectManager;
     private final ImperialHistoryManager historyManager;
+    private final SecureRandom secureRandom = new SecureRandom();
     private final Logger logger;
 
     public RankManager(ImperialSystem plugin,
@@ -145,6 +149,88 @@ public class RankManager {
             return new RankChangeResult(true, false,
                     updatedTarget.minecraftName() + "님의 계급이 " + newRank.getDisplayName() + "(으)로 변경되었습니다.",
                     oldRank, newRank, updatedTarget, null, state.tsarGeneration(), becameVacant);
+        });
+
+        if (result.success() && !result.unchanged()) {
+            applyPostChangeSideEffects(result, actorTag);
+        }
+        return result;
+    }
+
+    public RankChangeResult appointRandomTsar(String actorTag) {
+        List<PlayerRecord> verifiedAll = playerRepository.findAllVerified();
+        List<PlayerRecord> guildEligible = new ArrayList<>();
+        for (PlayerRecord rec : verifiedAll) {
+            if (!rec.verified() || rec.discordId() == null || rec.discordId().isBlank()) {
+                continue;
+            }
+            if (plugin.getDiscordManager() != null && plugin.getDiscordManager().isReady()) {
+                if (!plugin.getDiscordManager().isGuildMember(rec.discordId())) {
+                    continue;
+                }
+            }
+            guildEligible.add(rec);
+        }
+
+        if (guildEligible.isEmpty()) {
+            return RankChangeResult.failure("무작위로 선출할 인증된 플레이어가 없습니다.");
+        }
+
+        long now = TimeUtil.nowEpochMillis();
+        RankChangeResult result = databaseManager.transaction(conn -> {
+            ImperialState state = imperialRepository.getState(conn);
+            UUID currentTsarUuid = state.currentTsarUuid();
+
+            List<PlayerRecord> pool = new ArrayList<>();
+            for (PlayerRecord rec : guildEligible) {
+                if (currentTsarUuid != null && currentTsarUuid.equals(rec.uuid())) {
+                    continue;
+                }
+                Optional<PlayerRecord> fresh = playerRepository.findByUuid(conn, rec.uuid());
+                if (fresh.isPresent() && fresh.get().verified() && fresh.get().discordId() != null) {
+                    pool.add(fresh.get());
+                }
+            }
+
+            if (pool.isEmpty()) {
+                String msg = currentTsarUuid != null
+                        ? "기존 차르를 제외하고 선출할 다른 인증된 플레이어가 없습니다."
+                        : "무작위로 선출할 인증된 플레이어가 없습니다.";
+                return RankChangeResult.failure(msg);
+            }
+
+            PlayerRecord target = pool.get(secureRandom.nextInt(pool.size()));
+            Rank oldRank = target.rank();
+
+            PlayerRecord displaced = null;
+            if (currentTsarUuid != null) {
+                Optional<PlayerRecord> prevOpt = playerRepository.findByUuid(conn, currentTsarUuid);
+                if (prevOpt.isPresent()) {
+                    displaced = prevOpt.get();
+                    playerRepository.updateRank(conn, displaced.uuid(), configManager.getFormerTsarRank(), now);
+                }
+            }
+
+            int nextGen = computeNextGeneration(state);
+            playerRepository.updateRank(conn, target.uuid(), Rank.TSAR, now);
+            imperialRepository.updateThroneOccupied(conn, target.uuid(), nextGen);
+            historyManager.record(
+                    conn,
+                    nextGen,
+                    displaced != null ? displaced.uuid() : null,
+                    target.uuid(),
+                    "관리자 무작위 임명",
+                    SuccessionMethod.ADMIN_APPOINT,
+                    null,
+                    now,
+                    "임명자: " + actorTag
+            );
+
+            PlayerRecord updatedTarget = playerRepository.findByUuid(conn, target.uuid()).orElseThrow();
+            PlayerRecord updatedDisplaced = displaced == null ? null : playerRepository.findByUuid(conn, displaced.uuid()).orElse(null);
+            return new RankChangeResult(true, false,
+                    updatedTarget.minecraftName() + "님이 무작위로 제" + nextGen + "대 차르에 임명되었습니다.",
+                    oldRank, Rank.TSAR, updatedTarget, updatedDisplaced, nextGen, false);
         });
 
         if (result.success() && !result.unchanged()) {

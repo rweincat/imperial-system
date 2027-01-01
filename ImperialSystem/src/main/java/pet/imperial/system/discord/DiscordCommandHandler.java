@@ -209,8 +209,23 @@ public class DiscordCommandHandler extends ListenerAdapter {
         if (!requireAdmin(event)) {
             return;
         }
+        String actorTag = event.getAuthor().getName();
+        if (parts.length == 1) {
+            RankChangeResult result = plugin.getRankManager().appointRandomTsar(actorTag);
+            if (!result.success()) {
+                reply(event, "❌ " + result.message());
+                return;
+            }
+            reply(event, "✅ " + result.message());
+            if (plugin.getDiscordAnnouncementManager() != null) {
+                plugin.getDiscordAnnouncementManager().sendTsarAppointedAnnouncement(
+                        result.targetRecord(), result.tsarGeneration(),
+                        "관리자 무작위 임명 (" + actorTag + ")", result.displacedTsar());
+            }
+            return;
+        }
         if (parts.length < 3) {
-            reply(event, "사용법: `!임명 <차르|귀족|신민|농노> @사용자`");
+            reply(event, "사용법: `!임명` (무작위 차르 선출) 또는 `!임명 <차르|귀족|신민|농노> @사용자`");
             return;
         }
         Optional<Rank> rankOpt = Rank.fromKoreanOrCode(parts[1]);
@@ -237,7 +252,6 @@ public class DiscordCommandHandler extends ListenerAdapter {
             return;
         }
 
-        String actorTag = event.getAuthor().getName();
         RankChangeResult result = plugin.getRankManager().appointByDiscord(targetUser.getId(), rankOpt.get(), actorTag);
         if (!result.success()) {
             reply(event, "❌ " + result.message());
@@ -442,6 +456,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
                 • `!연대기` — 최근 왕위 계승 연대기 조회
                 
                 **관리자 전용**
+                • `!임명` — 기존 차르 제외 인증된 인원 중 무작위 차르 선출
                 • `!임명 <차르|귀족|신민|농노> @사용자`
                 • `!박탈 <차르|귀족|신민|농노> @사용자`
                 • `!리스트` — 인원 명부 채널 생성 및 즉시 갱신
