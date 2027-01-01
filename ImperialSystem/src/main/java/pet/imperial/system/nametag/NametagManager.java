@@ -103,7 +103,7 @@ public class NametagManager {
     }
 
     public void updatePlayer(UUID uuid) {
-        if (!configManager.isNametagEnabled() || !configManager.isUseRgbTextDisplay()) {
+        if (!configManager.isNametagEnabled()) {
             return;
         }
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
@@ -119,13 +119,24 @@ public class NametagManager {
                     return;
                 }
                 if (displayRank == null) {
-                    // Unverified players keep their vanilla nametag until verified
+                    // Unverified players keep their vanilla nametag and TAB name until verified
                     removePlayer(player);
                     return;
                 }
-                applyDisplay(player, displayRank, generation);
+                TextColor color = roleColorManager.getColor(displayRank);
+                applyTabListName(player, displayRank, generation, color);
+                if (configManager.isUseRgbTextDisplay()) {
+                    applyDisplay(player, displayRank, generation);
+                }
             });
         });
+    }
+
+    private void applyTabListName(Player player, Rank rank, int tsarGeneration, TextColor color) {
+        String title = MessageFormatter.formatRankTitle(rank, tsarGeneration);
+        Component tabName = Component.text("[" + title + "] ", color)
+                .append(Component.text(player.getName(), color));
+        player.playerListName(tabName);
     }
 
     private void applyDisplay(Player player, Rank rank, int tsarGeneration) {
@@ -242,6 +253,7 @@ public class NametagManager {
             if (hideTagTeam != null && hideTagTeam.hasEntry(player.getName())) {
                 hideTagTeam.removeEntry(player.getName());
             }
+            player.playerListName(null);
         });
     }
 
@@ -265,6 +277,7 @@ public class NametagManager {
             if (hideTagTeam != null && hideTagTeam.hasEntry(player.getName())) {
                 hideTagTeam.removeEntry(player.getName());
             }
+            player.playerListName(null);
         }
     }
 

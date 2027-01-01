@@ -1,5 +1,6 @@
 package pet.imperial.system.ranks;
 
+import org.bukkit.Bukkit;
 import pet.imperial.system.ImperialSystem;
 import pet.imperial.system.config.ConfigManager;
 import pet.imperial.system.database.DatabaseManager;
@@ -10,6 +11,7 @@ import pet.imperial.system.database.model.ImperialState.VacancyReason;
 import pet.imperial.system.database.model.PlayerRecord;
 import pet.imperial.system.database.model.SuccessionRecord.SuccessionMethod;
 import pet.imperial.system.history.ImperialHistoryManager;
+import pet.imperial.system.util.MessageFormatter;
 import pet.imperial.system.util.TimeUtil;
 
 import java.security.SecureRandom;
@@ -305,6 +307,69 @@ public class RankManager {
             }
         }
         return result;
+    }
+
+    public RankChangeResult resetEmpire(String actorTag) {
+        long now = TimeUtil.nowEpochMillis();
+        record ResetOutcome(int affectedCount, UUID previousTsarUuid) {
+        }
+
+        ResetOutcome outcome = databaseManager.transaction(conn -> {
+            ImperialState state = imperialRepository.getState(conn);
+            int affected = playerRepository.resetAllVerifiedRanks(conn, Rank.SUBJECT, now);
+            imperialRepository.resetImperialState(conn);
+            historyManager.record(
+                    conn,
+                    0,
+                    state.currentTsarUuid(),
+                    null,
+                    "관리자 초기화",
+                    SuccessionMethod.ADMIN_REMOVAL,
+                    null,
+                    now,
+                    "초기화 실행자: " + actorTag
+            );
+            return new ResetOutcome(affected, state.currentTsarUuid());
+        });
+
+        String roleWarning = null;
+        try {
+            plugin.resetLocationSchedule();
+            if (plugin.getDiscordRoleManager() != null) {
+                plugin.getDiscordRoleManager().resetTsarRoleName();
+            }
+
+            List<PlayerRecord> verifiedAll = playerRepository.findAllVerified();
+            for (PlayerRecord rec : verifiedAll) {
+                effectManager.applyRankEffects(rec.uuid(), Rank.SUBJECT);
+                if (plugin.getNametagManager() != null) {
+                    plugin.getNametagManager().updatePlayer(rec.uuid());
+                }
+                if (plugin.getDiscordRoleManager() != null && rec.discordId() != null) {
+                    var res = plugin.getDiscordRoleManager().syncMemberRank(rec.discordId(), Rank.SUBJECT, 0);
+                    if (!res.success() && roleWarning == null) {
+                        roleWarning = res.errorMessage();
+                    }
+                }
+            }
+
+            if (plugin.getDiscordRegistryManager() != null && configManager.isRegistryUpdateImmediately()) {
+                plugin.getDiscordRegistryManager().requestRefresh("empire-reset:" + actorTag);
+            }
+            if (plugin.getDiscordAnnouncementManager() != null) {
+                plugin.getDiscordAnnouncementManager().sendResetAnnouncement(actorTag, outcome.affectedCount());
+            }
+            Bukkit.broadcast(MessageFormatter.warn(
+                    "관리자에 의해 초기화되었습니다. 차르 대수가 초기화되고 인증된 모든 인원(" + outcome.affectedCount() + "명)이 신민으로 변경되었습니다."));
+        } catch (Exception ex) {
+            logger.warning("[Rank] 초기화 후 동기화 처리 중 예외: " + ex.getMessage());
+        }
+
+        String msg = "초기화 완료: 차르 대수가 초기화되고 인증된 인원 " + outcome.affectedCount() + "명이 신민으로 변경되었습니다.";
+        if (roleWarning != null) {
+            msg += "\n⚠️ 일부 Discord 역할 동기화 실패: " + roleWarning;
+        }
+        return new RankChangeResult(true, false, msg, null, Rank.SUBJECT, null, null, 0, true);
     }
 
     public int computeNextGeneration(ImperialState state) {

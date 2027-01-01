@@ -149,6 +149,15 @@ public class PlayerRepository {
         }
     }
 
+    public int resetAllVerifiedRanks(Connection conn, Rank defaultRank, long updatedAt) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE players SET rank = ?, updated_at = ? WHERE verified = 1")) {
+            ps.setString(1, defaultRank.name());
+            ps.setLong(2, updatedAt);
+            return ps.executeUpdate();
+        }
+    }
+
     public void linkDiscordAccount(Connection conn, UUID uuid, String discordId, Rank initialRank, long nowMillis) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("""
                 UPDATE players

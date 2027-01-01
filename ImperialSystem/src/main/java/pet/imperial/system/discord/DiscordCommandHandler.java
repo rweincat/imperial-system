@@ -80,6 +80,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
                 case "!연대기" -> handleHistory(event);
                 case "!리스트" -> handleRegistry(event);
                 case "!역할점검" -> handleRoleCheck(event);
+                case "!초기화" -> handleReset(event);
                 case "!도움말", "!명령어" -> sendHelp(event);
                 default -> {
                     // Ignore unrelated '!' messages from other bots/users
@@ -407,7 +408,8 @@ public class DiscordCommandHandler extends ListenerAdapter {
                             .map(PlayerRecord::minecraftName)
                             .orElse(MessageFormatter.maskUuid(rec.newTsarUuid().toString()));
             String time = TimeUtil.formatDateTime(rec.createdAt(), configManager.getTimezone());
-            sb.append("• **").append(MessageFormatter.formatTsarRoleName(rec.generation())).append("** — ")
+            String genLabel = rec.generation() > 0 ? MessageFormatter.formatTsarRoleName(rec.generation()) : "초기화";
+            sb.append("• **").append(genLabel).append("** — ")
                     .append(newName)
                     .append(" (").append(rec.deathCause()).append(", ").append(time).append(")\n");
         }
@@ -452,6 +454,19 @@ public class DiscordCommandHandler extends ListenerAdapter {
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
     }
 
+    private void handleReset(MessageReceivedEvent event) {
+        if (!requireAdmin(event)) {
+            return;
+        }
+        String actorTag = event.getAuthor().getName();
+        RankChangeResult result = plugin.getRankManager().resetEmpire(actorTag);
+        if (result.success()) {
+            reply(event, "✅ " + result.message());
+        } else {
+            reply(event, "❌ " + result.message());
+        }
+    }
+
     private void sendHelp(MessageReceivedEvent event) {
         String verifySection = configManager.isRequireGameCode()
                 ? """
@@ -478,6 +493,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
                 • `!박탈 <차르|귀족|신민|농노> @사용자`
                 • `!리스트` — 인원 명부 채널 생성 및 즉시 갱신
                 • `!역할점검` — Discord 역할 ID·권한·위치 점검
+                • `!초기화` — 차르 대수 초기화 및 전원 신민 전환
                 """;
         EmbedBuilder embed = new EmbedBuilder()
                 .setTitle("명령어")

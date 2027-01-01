@@ -3,6 +3,8 @@ package pet.imperial.system.location;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import pet.imperial.system.ImperialSystem;
 import pet.imperial.system.config.ConfigManager;
 import pet.imperial.system.database.ImperialRepository;
@@ -86,6 +88,18 @@ public class LocationReporter {
                     plugin.getDiscordAnnouncementManager().sendLocationReport(snapshot);
                 }
                 imperialRepository.updateLastLocationReport(now);
+
+                // In-game system broadcast + 5-second glowing effect on the Tsar
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    Player current = Bukkit.getPlayer(tsarUuid);
+                    if (current != null && current.isOnline()) {
+                        current.addPotionEffect(new PotionEffect(
+                                PotionEffectType.GLOWING, 100, 0, false, false, true));
+                    }
+                    Bukkit.broadcast(MessageFormatter.warn(
+                            "차르 위치: " + mcName + " — X " + x + " / Y " + y + " / Z " + z
+                                    + " (" + dimension + ") · 5초간 발광"));
+                });
             });
         });
     }

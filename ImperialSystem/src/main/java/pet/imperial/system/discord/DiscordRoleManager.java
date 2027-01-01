@@ -261,8 +261,19 @@ public class DiscordRoleManager {
     }
 
     public boolean renameTsarRoleNow(int generation) {
+        if (generation < 1) {
+            return setTsarRoleName(Rank.TSAR.getDisplayName());
+        }
+        return setTsarRoleName(MessageFormatter.formatTsarRoleName(generation));
+    }
+
+    public void resetTsarRoleName() {
+        setTsarRoleName(Rank.TSAR.getDisplayName());
+    }
+
+    private boolean setTsarRoleName(String desiredName) {
         DiscordManager discord = plugin.getDiscordManager();
-        if (discord == null || !discord.isReady() || generation < 1) {
+        if (discord == null || !discord.isReady()) {
             return false;
         }
         Guild guild = discord.getGuild();
@@ -284,7 +295,6 @@ public class DiscordRoleManager {
             return false;
         }
 
-        String desiredName = MessageFormatter.formatTsarRoleName(generation);
         if (desiredName.equals(tsarRole.getName())) {
             return true;
         }

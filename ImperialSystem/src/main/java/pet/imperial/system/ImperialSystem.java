@@ -133,6 +133,10 @@ public class ImperialSystem extends JavaPlugin {
                 this, playerRepository, deathCauseResolver, successorSelector, successionManager
         );
         getServer().getPluginManager().registerEvents(listener, this);
+        getServer().getPluginManager().registerEvents(
+                new pet.imperial.system.discord.ImperialChatCommandListener(this, playerRepository, imperialRepository),
+                this
+        );
 
         PluginCommand imperialCmd = getCommand("제국");
         if (imperialCmd != null) {

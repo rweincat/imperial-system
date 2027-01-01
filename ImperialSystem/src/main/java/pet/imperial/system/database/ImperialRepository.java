@@ -68,6 +68,20 @@ public class ImperialRepository {
         }
     }
 
+    public void resetImperialState(Connection conn) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("""
+                UPDATE imperial_state
+                SET current_tsar_uuid = NULL,
+                    tsar_generation = 0,
+                    throne_status = 'VACANT',
+                    vacancy_reason = 'NONE',
+                    last_location_report = 0
+                WHERE id = 1
+                """)) {
+            ps.executeUpdate();
+        }
+    }
+
     public void updateRegistryIds(String channelId, String messageId) {
         db.execute(conn -> {
             try (PreparedStatement ps = conn.prepareStatement("""

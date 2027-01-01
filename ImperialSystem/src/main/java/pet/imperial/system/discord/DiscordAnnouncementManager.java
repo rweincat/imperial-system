@@ -133,6 +133,15 @@ public class DiscordAnnouncementManager {
         sendOrQueue("announcements", ActionType.SEND_ANNOUNCEMENT, "차르 위치", desc, color);
     }
 
+    public void sendResetAnnouncement(String actorTag, int affectedCount) {
+        String nowText = TimeUtil.formatDateTime(TimeUtil.nowEpochMillis(), configManager.getTimezone());
+        String desc = "차르 대수가 초기화되었으며 인증된 모든 인원(" + affectedCount + "명)이 **신민**으로 변경되었습니다.\n"
+                + "처리자: " + actorTag + "\n"
+                + "시각: " + nowText + "\n"
+                + "다음 차르 임명 시 **제1대 차르**부터 시작합니다.";
+        sendOrQueue("announcements", ActionType.SEND_ANNOUNCEMENT, "초기화", desc, SLATE_GRAY);
+    }
+
     private void sendOrQueue(String channelType, ActionType actionType, String title, String description, int colorRgb) {
         if (!sendRawEmbedNow(channelType, title, description, colorRgb)) {
             if (plugin.getPendingActionManager() != null) {
