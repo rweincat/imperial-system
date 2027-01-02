@@ -46,7 +46,7 @@ public class SuccessionRepository {
             } else {
                 ps.setNull(3, Types.VARCHAR);
             }
-            ps.setString(4, deathCause == null ? "해당 없음" : deathCause);
+            ps.setString(4, deathCause == null ? "N/A" : deathCause);
             ps.setString(5, method.name());
             if (killerUuid != null) {
                 ps.setString(6, killerUuid.toString());

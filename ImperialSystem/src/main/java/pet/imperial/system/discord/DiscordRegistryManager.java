@@ -15,6 +15,7 @@ import pet.imperial.system.database.ImperialRepository;
 import pet.imperial.system.database.PlayerRepository;
 import pet.imperial.system.database.model.ImperialState;
 import pet.imperial.system.database.model.PlayerRecord;
+import pet.imperial.system.i18n.I18n;
 import pet.imperial.system.ranks.Rank;
 import pet.imperial.system.util.MessageFormatter;
 import pet.imperial.system.util.TimeUtil;
@@ -65,19 +66,27 @@ public class DiscordRegistryManager {
 
     public RefreshResult refreshRegistry(boolean createChannelIfMissing, String reason) {
         if (!configManager.isRegistryEnabled()) {
-            return new RefreshResult(false, "제국 인원 명부 기능이 비활성화되어 있습니다.", null);
+            return new RefreshResult(false, I18n.text(
+                    "The imperial registry feature is disabled.",
+                    "제국 인원 명부 기능이 비활성화되어 있습니다."), null);
         }
         DiscordManager discord = plugin.getDiscordManager();
         if (discord == null || !discord.isReady()) {
-            return new RefreshResult(false, "Discord 봇이 아직 연결되지 않았습니다.", null);
+            return new RefreshResult(false, I18n.text(
+                    "The Discord bot is not connected yet.",
+                    "Discord 봇이 아직 연결되지 않았습니다."), null);
         }
         Guild guild = discord.getGuild();
         if (guild == null) {
-            return new RefreshResult(false, "설정된 Discord 서버를 찾을 수 없습니다.", null);
+            return new RefreshResult(false, I18n.text(
+                    "The configured Discord server was not found.",
+                    "설정된 Discord 서버를 찾을 수 없습니다."), null);
         }
 
         if (!refreshLock.tryLock()) {
-            return new RefreshResult(true, "명부 갱신이 이미 진행 중입니다.", imperialRepository.getState().registryChannelId());
+            return new RefreshResult(true, I18n.text(
+                    "A registry refresh is already in progress.",
+                    "명부 갱신이 이미 진행 중입니다."), imperialRepository.getState().registryChannelId());
         }
 
         try {
@@ -85,9 +94,13 @@ public class DiscordRegistryManager {
             TextChannel channel = resolveChannel(guild, state.registryChannelId(), createChannelIfMissing);
             if (channel == null) {
                 if (!createChannelIfMissing) {
-                    return new RefreshResult(false, "아직 인원 명부 채널이 생성되지 않았습니다. `!리스트` 명령어로 생성하세요.", null);
+                    return new RefreshResult(false, I18n.text(
+                            "The registry channel has not been created yet. Run `!list` to create it.",
+                            "아직 인원 명부 채널이 생성되지 않았습니다. `!리스트` 명령어로 생성하세요."), null);
                 }
-                return new RefreshResult(false, "인원 명부 채널 생성에 실패했습니다. 봇의 Manage Channels 권한을 확인하세요.", null);
+                return new RefreshResult(false, I18n.text(
+                        "Failed to create the registry channel. Check the bot's Manage Channels permission.",
+                        "인원 명부 채널 생성에 실패했습니다. 봇의 Manage Channels 권한을 확인하세요."), null);
             }
 
             List<MessageEmbed> embeds = buildRegistryEmbeds(state);
@@ -104,17 +117,21 @@ public class DiscordRegistryManager {
                         }
                         editAction.complete();
                         imperialRepository.updateRegistryIds(channel.getId(), existing.getId());
-                        return new RefreshResult(true, "제국 인원 명부가 갱신되었습니다.", channel.getId());
+                        return new RefreshResult(true, I18n.text(
+                                "Imperial registry updated.",
+                                "제국 인원 명부가 갱신되었습니다."), channel.getId());
                     }
                 } catch (ErrorResponseException ex) {
                     if (ex.getErrorResponse() == ErrorResponse.UNKNOWN_CHANNEL && createChannelIfMissing) {
                         channel = createFreshChannel(guild);
                         if (channel == null) {
-                            return new RefreshResult(false, "인원 명부 채널 재생성에 실패했습니다. 봇의 Manage Channels 권한을 확인하세요.", null);
+                            return new RefreshResult(false, I18n.text(
+                                    "Failed to recreate the registry channel. Check the bot's Manage Channels permission.",
+                                    "인원 명부 채널 재생성에 실패했습니다. 봇의 Manage Channels 권한을 확인하세요."), null);
                         }
                         sameChannel = false;
                     } else if (ex.getErrorResponse() != ErrorResponse.UNKNOWN_MESSAGE) {
-                        logger.warning("[Registry] 명부 메시지 조회 실패 (" + reason + "): " + ex.getMessage());
+                        logger.warning("[Registry] Failed to retrieve registry message (" + reason + "): " + ex.getMessage());
                     }
                 }
             }
@@ -123,23 +140,32 @@ public class DiscordRegistryManager {
                 Message sent = sendRegistryEmbed(channel, embeds);
                 imperialRepository.updateRegistryIds(channel.getId(), sent.getId());
                 return new RefreshResult(true,
-                        sameChannel ? "제국 인원 명부가 갱신되었습니다." : "삭제된 인원 명부 채널을 새로 만들고 명부를 등록했습니다.",
+                        sameChannel
+                                ? I18n.text("Imperial registry updated.", "제국 인원 명부가 갱신되었습니다.")
+                                : I18n.text("Recreated the deleted registry channel and posted the registry.",
+                                        "삭제된 인원 명부 채널을 새로 만들고 명부를 등록했습니다."),
                         channel.getId());
             } catch (ErrorResponseException ex) {
                 if (ex.getErrorResponse() == ErrorResponse.UNKNOWN_CHANNEL && createChannelIfMissing) {
                     TextChannel recreated = createFreshChannel(guild);
                     if (recreated == null) {
-                        return new RefreshResult(false, "인원 명부 채널 재생성에 실패했습니다. 봇의 Manage Channels 권한을 확인하세요.", null);
+                        return new RefreshResult(false, I18n.text(
+                                "Failed to recreate the registry channel. Check the bot's Manage Channels permission.",
+                                "인원 명부 채널 재생성에 실패했습니다. 봇의 Manage Channels 권한을 확인하세요."), null);
                     }
                     Message sent = sendRegistryEmbed(recreated, embeds);
                     imperialRepository.updateRegistryIds(recreated.getId(), sent.getId());
-                    return new RefreshResult(true, "삭제된 인원 명부 채널을 새로 만들고 명부를 등록했습니다.", recreated.getId());
+                    return new RefreshResult(true, I18n.text(
+                            "Recreated the deleted registry channel and posted the registry.",
+                            "삭제된 인원 명부 채널을 새로 만들고 명부를 등록했습니다."), recreated.getId());
                 }
                 throw ex;
             }
         } catch (Exception ex) {
-            logger.warning("[Registry] 명부 갱신 오류 (" + reason + "): " + ex.getMessage());
-            return new RefreshResult(false, "명부 갱신 중 오류가 발생했습니다: " + ex.getMessage(), null);
+            logger.warning("[Registry] Error refreshing registry (" + reason + "): " + ex.getMessage());
+            return new RefreshResult(false, I18n.text(
+                    "Error while updating registry: ",
+                    "명부 갱신 중 오류가 발생했습니다: ") + ex.getMessage(), null);
         } finally {
             refreshLock.unlock();
         }
@@ -166,7 +192,7 @@ public class DiscordRegistryManager {
         }
 
         if (!guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL)) {
-            logger.warning("[Registry] 봇에 MANAGE_CHANNEL 권한이 없어 인원 명부 채널을 생성할 수 없습니다.");
+            logger.warning("[Registry] Bot is missing MANAGE_CHANNEL permission; cannot create registry channel.");
             return null;
         }
 
@@ -181,14 +207,16 @@ public class DiscordRegistryManager {
 
     private TextChannel createFreshChannel(Guild guild) {
         if (!guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL)) {
-            logger.warning("[Registry] 봇에 MANAGE_CHANNEL 권한이 없어 인원 명부 채널을 생성할 수 없습니다.");
+            logger.warning("[Registry] Bot is missing MANAGE_CHANNEL permission; cannot create registry channel.");
             return null;
         }
         String channelName = configManager.getRegistryChannelName();
         TextChannel created = guild.createTextChannel(channelName)
-                .setTopic("제국에 등록된 모든 인증 플레이어와 현재 계급을 표시합니다.")
+                .setTopic(I18n.text(
+                        "Displays all verified players and their current imperial ranks.",
+                        "제국에 등록된 모든 인증 플레이어와 현재 계급을 표시합니다."))
                 .complete();
-        logger.info("[Registry] 제국 인원 명부 채널 생성 완료: #" + created.getName() + " (" + created.getId() + ")");
+        logger.info("[Registry] Created registry channel: #" + created.getName() + " (" + created.getId() + ")");
         return created;
     }
 
@@ -215,7 +243,7 @@ public class DiscordRegistryManager {
 
             full.append("**").append(rank.getDisplayName()).append("**\n");
             if (group.isEmpty()) {
-                full.append("없음\n\n");
+                full.append(I18n.none()).append("\n\n");
             } else {
                 for (PlayerRecord rec : group) {
                     String roleLabel = MessageFormatter.formatRankTitle(rank, state.tsarGeneration());
@@ -229,16 +257,19 @@ public class DiscordRegistryManager {
         }
 
         String updatedTime = TimeUtil.formatTimeOnly(TimeUtil.nowEpochMillis(), configManager.getTimezone());
-        String footer = "총 인원: " + total + "명  ·  최종 갱신: " + updatedTime;
+        String footer = I18n.text(
+                "Total: " + total + "  ·  Updated: " + updatedTime,
+                "총 인원: " + total + "명  ·  최종 갱신: " + updatedTime);
         int embedColor = plugin.getRoleColorManager() != null
                 ? plugin.getRoleColorManager().getColor(Rank.TSAR).value()
                 : IMPERIAL_GOLD;
+        String baseTitle = I18n.text("Registry", "리스트");
 
         List<MessageEmbed> embeds = new ArrayList<>();
         String content = full.toString().trim();
         if (content.length() <= MAX_EMBED_DESC) {
             embeds.add(new EmbedBuilder()
-                    .setTitle("리스트")
+                    .setTitle(baseTitle)
                     .setDescription(content)
                     .setFooter(footer)
                     .setColor(new Color(embedColor & 0xFFFFFF))
@@ -253,7 +284,7 @@ public class DiscordRegistryManager {
         for (String line : lines) {
             if (chunk.length() + line.length() + 1 > MAX_EMBED_DESC && !chunk.isEmpty()) {
                 embeds.add(new EmbedBuilder()
-                        .setTitle(part == 1 ? "리스트" : "리스트 (" + part + ")")
+                        .setTitle(part == 1 ? baseTitle : baseTitle + " (" + part + ")")
                         .setDescription(chunk.toString().trim())
                         .setColor(new Color(embedColor & 0xFFFFFF))
                         .build());
@@ -267,7 +298,7 @@ public class DiscordRegistryManager {
         }
         if (!chunk.isEmpty()) {
             embeds.add(new EmbedBuilder()
-                    .setTitle(part == 1 ? "리스트" : "리스트 (" + part + ")")
+                    .setTitle(part == 1 ? baseTitle : baseTitle + " (" + part + ")")
                     .setDescription(chunk.toString().trim())
                     .setFooter(footer)
                     .setColor(new Color(embedColor & 0xFFFFFF))
@@ -287,7 +318,7 @@ public class DiscordRegistryManager {
                             .collect(Collectors.toMap(p -> p.getUniqueId(), p -> true, (a, b) -> a))
             ).get(2, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception ex) {
-            logger.warning("[Registry] 온라인 플레이어 목록 스냅샷 실패: " + ex.getMessage());
+            logger.warning("[Registry] Failed to snapshot online players: " + ex.getMessage());
             return Collections.emptyMap();
         }
     }

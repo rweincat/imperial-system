@@ -1,28 +1,34 @@
 package pet.imperial.system.ranks;
 
+import pet.imperial.system.i18n.I18n;
+
 import java.util.Locale;
 import java.util.Optional;
 
 public enum Rank {
-    TSAR("차르", "Царь", 1, 1),
-    NOBLE("귀족", "Дворяне", 2, 2),
-    SUBJECT("신민", "Подданные", 3, -1),
-    SERF("농노", "Крепостные", 4, 2);
+    TSAR("Tsar", "Царь", 1, 1),
+    NOBLE("Noble", "Дворяне", 2, 2),
+    SUBJECT("Subject", "Подданные", 3, -1),
+    SERF("Serf", "Крепостные", 4, 2);
 
-    private final String displayName;
+    private final String defaultDisplayName;
     private final String russianName;
     private final int priority;
     private final int defaultMaxMembers;
 
-    Rank(String displayName, String russianName, int priority, int defaultMaxMembers) {
-        this.displayName = displayName;
+    Rank(String defaultDisplayName, String russianName, int priority, int defaultMaxMembers) {
+        this.defaultDisplayName = defaultDisplayName;
         this.russianName = russianName;
         this.priority = priority;
         this.defaultMaxMembers = defaultMaxMembers;
     }
 
     public String getDisplayName() {
-        return displayName;
+        return I18n.rankName(this);
+    }
+
+    public String getDefaultDisplayName() {
+        return defaultDisplayName;
     }
 
     public String getRussianName() {

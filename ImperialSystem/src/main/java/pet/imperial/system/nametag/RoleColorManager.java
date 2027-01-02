@@ -67,7 +67,7 @@ public class RoleColorManager {
             }
             Role role = guild.getRoleById(roleId);
             if (role == null) {
-                logger.warning("[RoleColor] 역할을 찾을 수 없어 기본 흰색을 사용합니다: " + rank.name() + " (" + roleId + ")");
+                logger.warning("[RoleColor] Role not found; falling back to default white: " + rank.name() + " (" + roleId + ")");
                 updated.put(rank, DEFAULT_COLOR);
                 continue;
             }
@@ -103,7 +103,7 @@ public class RoleColorManager {
             }
             return TextColor.color(primary.getRed(), primary.getGreen(), primary.getBlue());
         } catch (Exception ex) {
-            logger.warning("[RoleColor] 역할 색상 조회 실패 (" + role.getId() + "): " + ex.getMessage());
+            logger.warning("[RoleColor] Failed to read role color (" + role.getId() + "): " + ex.getMessage());
             return DEFAULT_COLOR;
         }
     }

@@ -11,6 +11,7 @@ import pet.imperial.system.database.model.ImperialState.VacancyReason;
 import pet.imperial.system.database.model.PlayerRecord;
 import pet.imperial.system.database.model.SuccessionRecord.SuccessionMethod;
 import pet.imperial.system.history.ImperialHistoryManager;
+import pet.imperial.system.i18n.I18n;
 import pet.imperial.system.util.MessageFormatter;
 import pet.imperial.system.util.TimeUtil;
 
@@ -74,7 +75,9 @@ public class RankManager {
         RankChangeResult result = databaseManager.transaction(conn -> {
             Optional<PlayerRecord> targetOpt = playerRepository.findByDiscordId(conn, targetDiscordId);
             if (targetOpt.isEmpty() || !targetOpt.get().verified()) {
-                return RankChangeResult.failure("대상 사용자의 Minecraft 계정이 연동되어 있지 않습니다.");
+                return RankChangeResult.failure(I18n.text(
+                        "The target user does not have a linked Minecraft account.",
+                        "대상 사용자의 Minecraft 계정이 연동되어 있지 않습니다."));
             }
             PlayerRecord target = targetOpt.get();
             Rank oldRank = target.rank();
@@ -82,8 +85,9 @@ public class RankManager {
 
             if (newRank == Rank.TSAR) {
                 if (oldRank == Rank.TSAR && target.uuid().equals(state.currentTsarUuid())) {
-                    return new RankChangeResult(true, true,
-                            target.minecraftName() + "님은 이미 현재 차르입니다. 세대 번호는 유지됩니다.",
+                    return new RankChangeResult(true, true, I18n.text(
+                            target.minecraftName() + " is already the current Tsar. The generation number remains unchanged.",
+                            target.minecraftName() + "님은 이미 현재 차르입니다. 세대 번호는 유지됩니다."),
                             oldRank, Rank.TSAR, target, null, state.tsarGeneration(), false);
                 }
 
@@ -104,29 +108,33 @@ public class RankManager {
                         nextGen,
                         displaced != null ? displaced.uuid() : null,
                         target.uuid(),
-                        "관리자 임명",
+                        I18n.text("Admin Appointment", "관리자 임명"),
                         SuccessionMethod.ADMIN_APPOINT,
                         null,
                         now,
-                        "임명자: " + actorTag
+                        I18n.text("Appointed by: ", "임명자: ") + actorTag
                 );
 
                 PlayerRecord updatedTarget = playerRepository.findByUuid(conn, target.uuid()).orElseThrow();
                 PlayerRecord updatedDisplaced = displaced == null ? null : playerRepository.findByUuid(conn, displaced.uuid()).orElse(null);
-                return new RankChangeResult(true, false,
-                        updatedTarget.minecraftName() + "님이 제" + nextGen + "대 차르로 임명되었습니다.",
+                return new RankChangeResult(true, false, I18n.text(
+                        updatedTarget.minecraftName() + " has been appointed as " + I18n.tsarOrdinal(nextGen) + ".",
+                        updatedTarget.minecraftName() + "님이 " + I18n.tsarOrdinal(nextGen) + "로 임명되었습니다."),
                         oldRank, Rank.TSAR, updatedTarget, updatedDisplaced, nextGen, false);
             }
 
             if (oldRank == newRank) {
-                return new RankChangeResult(true, true,
-                        target.minecraftName() + "님은 이미 " + newRank.getDisplayName() + " 계급입니다.",
+                return new RankChangeResult(true, true, I18n.text(
+                        target.minecraftName() + " already holds the rank " + newRank.getDisplayName() + ".",
+                        target.minecraftName() + "님은 이미 " + newRank.getDisplayName() + " 계급입니다."),
                         oldRank, newRank, target, null, state.tsarGeneration(), false);
             }
 
             if (!capacityManager.hasCapacity(conn, newRank, target.uuid(), oldRank)) {
                 int max = capacityManager.getMaxMembers(newRank);
-                return RankChangeResult.failure(newRank.getDisplayName() + " 계급의 정원(" + max + "명)이 가득 찼습니다.");
+                return RankChangeResult.failure(I18n.text(
+                        "The " + newRank.getDisplayName() + " rank is at maximum capacity (" + max + ").",
+                        newRank.getDisplayName() + " 계급의 정원(" + max + "명)이 가득 찼습니다."));
             }
 
             boolean becameVacant = false;
@@ -137,26 +145,30 @@ public class RankManager {
                         state.tsarGeneration(),
                         target.uuid(),
                         null,
-                        "관리자 계급 변경",
+                        I18n.text("Admin Rank Change", "관리자 계급 변경"),
                         SuccessionMethod.ADMIN_REMOVAL,
                         null,
                         now,
-                        "변경자: " + actorTag + ", 변경 계급: " + newRank.name()
+                        I18n.text("Changed by: " + actorTag + ", New rank: " + newRank.name(),
+                                "변경자: " + actorTag + ", 변경 계급: " + newRank.name())
                 );
                 becameVacant = true;
             }
 
             playerRepository.updateRank(conn, target.uuid(), newRank, now);
             PlayerRecord updatedTarget = playerRepository.findByUuid(conn, target.uuid()).orElseThrow();
-            return new RankChangeResult(true, false,
-                    updatedTarget.minecraftName() + "님의 계급이 " + newRank.getDisplayName() + "(으)로 변경되었습니다.",
+            return new RankChangeResult(true, false, I18n.text(
+                    updatedTarget.minecraftName() + "'s rank has been changed to " + newRank.getDisplayName() + ".",
+                    updatedTarget.minecraftName() + "님의 계급이 " + newRank.getDisplayName() + "(으)로 변경되었습니다."),
                     oldRank, newRank, updatedTarget, null, state.tsarGeneration(), becameVacant);
         });
 
         if (result.success() && !result.unchanged()) {
             String warn = applyPostChangeSideEffects(result, actorTag);
             if (warn != null) {
-                return new RankChangeResult(true, false, result.message() + "\n⚠️ Discord 역할 지급 실패: " + warn,
+                return new RankChangeResult(true, false, result.message() + I18n.text(
+                        "\n⚠️ Discord role sync failed: ",
+                        "\n⚠️ Discord 역할 지급 실패: ") + warn,
                         result.previousRank(), result.newRank(), result.targetRecord(), result.displacedTsar(),
                         result.tsarGeneration(), result.throneBecameVacant());
             }
@@ -180,7 +192,9 @@ public class RankManager {
         }
 
         if (guildEligible.isEmpty()) {
-            return RankChangeResult.failure("무작위로 선출할 인증된 플레이어가 없습니다.");
+            return RankChangeResult.failure(I18n.text(
+                    "There are no verified players eligible for random Tsar selection.",
+                    "무작위로 선출할 인증된 플레이어가 없습니다."));
         }
 
         long now = TimeUtil.nowEpochMillis();
@@ -201,8 +215,10 @@ public class RankManager {
 
             if (pool.isEmpty()) {
                 String msg = currentTsarUuid != null
-                        ? "기존 차르를 제외하고 선출할 다른 인증된 플레이어가 없습니다."
-                        : "무작위로 선출할 인증된 플레이어가 없습니다.";
+                        ? I18n.text("No other verified players are available besides the current Tsar.",
+                                "기존 차르를 제외하고 선출할 다른 인증된 플레이어가 없습니다.")
+                        : I18n.text("There are no verified players eligible for random Tsar selection.",
+                                "무작위로 선출할 인증된 플레이어가 없습니다.");
                 return RankChangeResult.failure(msg);
             }
 
@@ -226,24 +242,27 @@ public class RankManager {
                     nextGen,
                     displaced != null ? displaced.uuid() : null,
                     target.uuid(),
-                    "관리자 무작위 임명",
+                    I18n.text("Random Admin Appointment", "관리자 무작위 임명"),
                     SuccessionMethod.ADMIN_APPOINT,
                     null,
                     now,
-                    "임명자: " + actorTag
+                    I18n.text("Appointed by: ", "임명자: ") + actorTag
             );
 
             PlayerRecord updatedTarget = playerRepository.findByUuid(conn, target.uuid()).orElseThrow();
             PlayerRecord updatedDisplaced = displaced == null ? null : playerRepository.findByUuid(conn, displaced.uuid()).orElse(null);
-            return new RankChangeResult(true, false,
-                    updatedTarget.minecraftName() + "님이 무작위로 제" + nextGen + "대 차르에 임명되었습니다.",
+            return new RankChangeResult(true, false, I18n.text(
+                    updatedTarget.minecraftName() + " was randomly appointed as " + I18n.tsarOrdinal(nextGen) + ".",
+                    updatedTarget.minecraftName() + "님이 무작위로 " + I18n.tsarOrdinal(nextGen) + "에 임명되었습니다."),
                     oldRank, Rank.TSAR, updatedTarget, updatedDisplaced, nextGen, false);
         });
 
         if (result.success() && !result.unchanged()) {
             String warn = applyPostChangeSideEffects(result, actorTag);
             if (warn != null) {
-                return new RankChangeResult(true, false, result.message() + "\n⚠️ Discord 역할 지급 실패: " + warn,
+                return new RankChangeResult(true, false, result.message() + I18n.text(
+                        "\n⚠️ Discord role sync failed: ",
+                        "\n⚠️ Discord 역할 지급 실패: ") + warn,
                         result.previousRank(), result.newRank(), result.targetRecord(), result.displacedTsar(),
                         result.tsarGeneration(), result.throneBecameVacant());
             }
@@ -253,21 +272,26 @@ public class RankManager {
 
     public RankChangeResult revokeByDiscord(String targetDiscordId, Rank expectedRank, String actorTag) {
         if (expectedRank == Rank.SUBJECT) {
-            return RankChangeResult.failure("신민은 기본 계급이므로 박탈할 수 없습니다. 다른 계급으로 변경하려면 `!임명`을 사용하세요.");
+            return RankChangeResult.failure(I18n.text(
+                    "Subject is the default rank and cannot be revoked. Use `!appoint` to change ranks.",
+                    "신민은 기본 계급이므로 박탈할 수 없습니다. 다른 계급으로 변경하려면 `!임명`을 사용하세요."));
         }
 
         long now = TimeUtil.nowEpochMillis();
         RankChangeResult result = databaseManager.transaction(conn -> {
             Optional<PlayerRecord> targetOpt = playerRepository.findByDiscordId(conn, targetDiscordId);
             if (targetOpt.isEmpty() || !targetOpt.get().verified()) {
-                return RankChangeResult.failure("대상 사용자의 Minecraft 계정이 연동되어 있지 않습니다.");
+                return RankChangeResult.failure(I18n.text(
+                        "The target user does not have a linked Minecraft account.",
+                        "대상 사용자의 Minecraft 계정이 연동되어 있지 않습니다."));
             }
             PlayerRecord target = targetOpt.get();
             if (target.rank() != expectedRank) {
-                return RankChangeResult.failure(
+                return RankChangeResult.failure(I18n.text(
+                        target.minecraftName() + " is currently a " + target.rank().getDisplayName()
+                                + ", so the " + expectedRank.getDisplayName() + " rank cannot be revoked.",
                         target.minecraftName() + "님의 현재 계급은 " + target.rank().getDisplayName()
-                                + "이므로 " + expectedRank.getDisplayName() + " 계급을 박탈할 수 없습니다."
-                );
+                                + "이므로 " + expectedRank.getDisplayName() + " 계급을 박탈할 수 없습니다."));
             }
 
             ImperialState state = imperialRepository.getState(conn);
@@ -281,11 +305,11 @@ public class RankManager {
                         state.tsarGeneration(),
                         target.uuid(),
                         null,
-                        "관리자 박탈",
+                        I18n.text("Admin Revocation", "관리자 박탈"),
                         SuccessionMethod.ADMIN_REMOVAL,
                         null,
                         now,
-                        "박탈자: " + actorTag
+                        I18n.text("Revoked by: ", "박탈자: ") + actorTag
                 );
                 becameVacant = true;
             }
@@ -293,15 +317,21 @@ public class RankManager {
             playerRepository.updateRank(conn, target.uuid(), fallback, now);
             PlayerRecord updatedTarget = playerRepository.findByUuid(conn, target.uuid()).orElseThrow();
             String msg = expectedRank == Rank.TSAR
-                    ? updatedTarget.minecraftName() + "님의 차르 계급이 박탈되었습니다. 왕위는 공석으로 유지됩니다."
-                    : updatedTarget.minecraftName() + "님의 " + expectedRank.getDisplayName() + " 계급이 박탈되어 " + fallback.getDisplayName() + "(으)로 변경되었습니다.";
+                    ? I18n.text(updatedTarget.minecraftName() + "'s Tsar rank has been revoked. The throne is now vacant.",
+                            updatedTarget.minecraftName() + "님의 차르 계급이 박탈되었습니다. 왕위는 공석으로 유지됩니다.")
+                    : I18n.text(updatedTarget.minecraftName() + "'s " + expectedRank.getDisplayName()
+                            + " rank has been revoked and changed to " + fallback.getDisplayName() + ".",
+                            updatedTarget.minecraftName() + "님의 " + expectedRank.getDisplayName()
+                                    + " 계급이 박탈되어 " + fallback.getDisplayName() + "(으)로 변경되었습니다.");
             return new RankChangeResult(true, false, msg, expectedRank, fallback, updatedTarget, null, state.tsarGeneration(), becameVacant);
         });
 
         if (result.success() && !result.unchanged()) {
             String warn = applyPostChangeSideEffects(result, actorTag);
             if (warn != null) {
-                return new RankChangeResult(true, false, result.message() + "\n⚠️ Discord 역할 지급 실패: " + warn,
+                return new RankChangeResult(true, false, result.message() + I18n.text(
+                        "\n⚠️ Discord role sync failed: ",
+                        "\n⚠️ Discord 역할 지급 실패: ") + warn,
                         result.previousRank(), result.newRank(), result.targetRecord(), result.displacedTsar(),
                         result.tsarGeneration(), result.throneBecameVacant());
             }
@@ -323,11 +353,11 @@ public class RankManager {
                     0,
                     state.currentTsarUuid(),
                     null,
-                    "관리자 초기화",
+                    I18n.text("Admin Reset", "관리자 초기화"),
                     SuccessionMethod.ADMIN_REMOVAL,
                     null,
                     now,
-                    "초기화 실행자: " + actorTag
+                    I18n.text("Reset by: ", "초기화 실행자: ") + actorTag
             );
             return new ResetOutcome(affected, state.currentTsarUuid());
         });
@@ -359,15 +389,22 @@ public class RankManager {
             if (plugin.getDiscordAnnouncementManager() != null) {
                 plugin.getDiscordAnnouncementManager().sendResetAnnouncement(actorTag, outcome.affectedCount());
             }
-            Bukkit.broadcast(MessageFormatter.warn(
-                    "관리자에 의해 초기화되었습니다. 차르 대수가 초기화되고 인증된 모든 인원(" + outcome.affectedCount() + "명)이 신민으로 변경되었습니다."));
+            Bukkit.broadcast(MessageFormatter.warn(I18n.text(
+                    "The empire has been reset by an administrator. The Tsar generation has been reset and all verified players ("
+                            + outcome.affectedCount() + ") were demoted to Subject.",
+                    "관리자에 의해 초기화되었습니다. 차르 대수가 초기화되고 인증된 모든 인원("
+                            + outcome.affectedCount() + "명)이 신민으로 변경되었습니다.")));
         } catch (Exception ex) {
-            logger.warning("[Rank] 초기화 후 동기화 처리 중 예외: " + ex.getMessage());
+            logger.warning("[Rank] Post-reset sync failed: " + ex.getMessage());
         }
 
-        String msg = "초기화 완료: 차르 대수가 초기화되고 인증된 인원 " + outcome.affectedCount() + "명이 신민으로 변경되었습니다.";
+        String msg = I18n.text(
+                "Reset complete: Tsar generation reset and " + outcome.affectedCount() + " verified player(s) set to Subject.",
+                "초기화 완료: 차르 대수가 초기화되고 인증된 인원 " + outcome.affectedCount() + "명이 신민으로 변경되었습니다.");
         if (roleWarning != null) {
-            msg += "\n⚠️ 일부 Discord 역할 동기화 실패: " + roleWarning;
+            msg += I18n.text(
+                    "\n⚠️ Some Discord role syncs failed: ",
+                    "\n⚠️ 일부 Discord 역할 동기화 실패: ") + roleWarning;
         }
         return new RankChangeResult(true, false, msg, null, Rank.SUBJECT, null, null, 0, true);
     }
@@ -429,7 +466,7 @@ public class RankManager {
                 plugin.getDiscordRegistryManager().requestRefresh("rank-change:" + actorTag);
             }
         } catch (Exception ex) {
-            logger.warning("[Rank] 계급 변경 후 부가 동기화 처리 중 예외: " + ex.getMessage());
+            logger.warning("[Rank] Post-change side-effect sync failed: " + ex.getMessage());
         }
         return roleWarning;
     }

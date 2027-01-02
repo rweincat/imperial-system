@@ -13,6 +13,7 @@ import pet.imperial.system.database.model.ImperialState.VacancyReason;
 import pet.imperial.system.database.model.PlayerRecord;
 import pet.imperial.system.database.model.SuccessionRecord.SuccessionMethod;
 import pet.imperial.system.history.ImperialHistoryManager;
+import pet.imperial.system.i18n.I18n;
 import pet.imperial.system.ranks.Rank;
 import pet.imperial.system.util.TimeUtil;
 
@@ -59,7 +60,7 @@ public class SuccessionManager {
             return;
         }
         if (!activeDeathLocks.add(victimUuid)) {
-            logger.info("[Succession] 중복 차르 사망 이벤트가 무시되었습니다: " + victimUuid);
+            logger.info("[Succession] Ignored duplicate Tsar death event for: " + victimUuid);
             return;
         }
 
@@ -148,7 +149,9 @@ public class SuccessionManager {
                         finalMethod,
                         resolution.killerPlayerUuid(),
                         now,
-                        finalKillerUnverified ? "처치자 미연동, 후보자 없음으로 공석" : "후보자 없음으로 공석"
+                        finalKillerUnverified
+                                ? I18n.text("Killer unverified; throne vacant due to no candidates", "처치자 미연동, 후보자 없음으로 공석")
+                                : I18n.text("Throne vacant due to no eligible candidates", "후보자 없음으로 공석")
                 );
                 return new Outcome(true, state.tsarGeneration(), state.tsarGeneration(), updatedFormer, null, true);
             }
@@ -159,7 +162,8 @@ public class SuccessionManager {
             imperialRepository.updateThroneOccupied(conn, successor.uuid(), nextGen);
 
             String note = finalKillerUnverified
-                    ? "처치자(" + resolution.killerPlayerName() + ") 미연동으로 무작위 후계자 선정"
+                    ? I18n.text("Random successor chosen because killer (" + resolution.killerPlayerName() + ") is unverified",
+                            "처치자(" + resolution.killerPlayerName() + ") 미연동으로 무작위 후계자 선정")
                     : null;
             historyManager.record(
                     conn,
@@ -219,7 +223,8 @@ public class SuccessionManager {
                         finalMethod,
                         resolution.killerPlayerName()
                 );
-                plugin.getDiscordAnnouncementManager().sendTsarAppointedAnnouncement(newTsar, outcome.newGen(), "왕위 계승");
+                plugin.getDiscordAnnouncementManager().sendTsarAppointedAnnouncement(
+                        newTsar, outcome.newGen(), I18n.text("Imperial Succession", "왕위 계승"));
             }
             if (plugin.getLocationReporter() != null) {
                 plugin.resetLocationSchedule();
@@ -274,11 +279,11 @@ public class SuccessionManager {
                     nextGen,
                     null,
                     candidate.uuid(),
-                    "공석 복구 (적격자 접속)",
+                    I18n.text("Vacancy filled (eligible player joined)", "공석 복구 (적격자 접속)"),
                     SuccessionMethod.VACANCY_FILLED_ON_JOIN,
                     null,
                     now,
-                    "사망 후 후보자 부족 공석 복구"
+                    I18n.text("Recovered from post-death vacancy", "사망 후 후보자 부족 공석 복구")
             );
             return nextGen;
         });
@@ -300,7 +305,8 @@ public class SuccessionManager {
         }
         if (plugin.getDiscordAnnouncementManager() != null) {
             plugin.getDiscordAnnouncementManager().sendSuccessionAnnouncement(
-                    appointedGen - 1, appointedGen, updated, "공석 복구", SuccessionMethod.VACANCY_FILLED_ON_JOIN, null);
+                    appointedGen - 1, appointedGen, updated, I18n.text("Vacancy filled", "공석 복구"),
+                    SuccessionMethod.VACANCY_FILLED_ON_JOIN, null);
         }
         if (plugin.getLocationReporter() != null) {
             plugin.resetLocationSchedule();

@@ -7,6 +7,7 @@ import pet.imperial.system.database.ImperialRepository;
 import pet.imperial.system.database.PlayerRepository;
 import pet.imperial.system.database.model.ImperialState;
 import pet.imperial.system.database.model.PlayerRecord;
+import pet.imperial.system.i18n.I18n;
 import pet.imperial.system.ranks.Rank;
 
 import java.util.List;
@@ -59,7 +60,7 @@ public class SynchronizationManager {
                 synced++;
             }
         }
-        logger.info("[Sync] Discord 역할과 DB 동기화 요청 완료: " + synced + "명");
+        logger.info("[Sync] Requested Discord role sync with DB for " + synced + " player(s).");
 
         if (plugin.getNametagManager() != null) {
             plugin.getNametagManager().updateAllOnline();
@@ -117,19 +118,21 @@ public class SynchronizationManager {
             Optional<PlayerRecord> recOpt = playerRepository.findByDiscordId(discordId);
             if (recOpt.isEmpty() || !recOpt.get().verified()) {
                 plugin.getDiscordRoleManager().stripManagedRoles(discordId);
-                logger.info("[Sync] 미연동 Discord 사용자(" + discordId + ")에게 수동 부여된 계급 역할(" + addedRank.getDisplayName() + ")을 회수했습니다.");
+                logger.info("[Sync] Stripped manually assigned rank role (" + addedRank.getDefaultDisplayName()
+                        + ") from unverified Discord user " + discordId + ".");
                 return;
             }
 
             PlayerRecord rec = recOpt.get();
-            String actor = "Discord 수동 역할 부여";
+            String actor = I18n.text("Manual Discord Role Assignment", "Discord 수동 역할 부여");
             var result = plugin.getRankManager().appointByDiscord(discordId, addedRank, actor);
 
             if (!result.success()) {
                 // Capacity full (e.g., Noble/Serf max reached) -> remove newly added role & keep DB rank
                 int gen = imperialRepository.getState().tsarGeneration();
                 plugin.getDiscordRoleManager().syncMemberRank(discordId, rec.rank(), gen);
-                logger.info("[Sync] 정원 초과/거부로 수동 부여 역할(" + addedRank.getDisplayName() + ") 회수: " + discordId + " (" + result.message() + ")");
+                logger.info("[Sync] Reverted manually assigned role (" + addedRank.getDefaultDisplayName()
+                        + ") for " + discordId + " (" + result.message() + ")");
                 return;
             }
 
@@ -146,7 +149,7 @@ public class SynchronizationManager {
                 } else {
                     plugin.getDiscordAnnouncementManager().sendRankChangeAnnouncement(
                             result.targetRecord(), result.previousRank(), result.newRank(),
-                            result.tsarGeneration(), "수동 역할 임명", actor, result.throneBecameVacant());
+                            result.tsarGeneration(), I18n.text("Manual Role Appointment", "수동 역할 임명"), actor, result.throneBecameVacant());
                 }
             }
         });

@@ -20,6 +20,8 @@ import pet.imperial.system.database.model.ImperialState;
 import pet.imperial.system.database.model.ImperialState.ThroneStatus;
 import pet.imperial.system.database.model.PlayerRecord;
 import pet.imperial.system.database.model.SuccessionRecord;
+import pet.imperial.system.i18n.I18n;
+import pet.imperial.system.i18n.Language;
 import pet.imperial.system.ranks.Rank;
 import pet.imperial.system.ranks.RankManager.RankChangeResult;
 import pet.imperial.system.util.MessageFormatter;
@@ -28,6 +30,7 @@ import pet.imperial.system.verification.VerificationManager.VerifyResult;
 
 import java.awt.Color;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 public class DiscordCommandHandler extends ListenerAdapter {
@@ -65,23 +68,24 @@ public class DiscordCommandHandler extends ListenerAdapter {
         }
 
         String[] parts = raw.split("\\s+");
-        String cmd = parts[0];
+        String cmd = parts[0].toLowerCase(Locale.ROOT);
 
         // Dispatch heavy DB/API logic off the JDA gateway thread
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             switch (cmd) {
-                case "!마크" -> handleMark(event, parts);
-                case "!임명" -> handleAppoint(event, parts);
-                case "!박탈" -> handleRevoke(event, parts);
-                case "!계급" -> handleRankLookup(event);
-                case "!계급목록" -> handleRankList(event);
-                case "!왕실" -> handleRoyal(event);
-                case "!왕위공석" -> handleVacancy(event);
-                case "!연대기" -> handleHistory(event);
-                case "!리스트" -> handleRegistry(event);
-                case "!역할점검" -> handleRoleCheck(event);
-                case "!초기화" -> handleReset(event);
-                case "!도움말", "!명령어" -> sendHelp(event);
+                case "!link", "!mc", "!verify", "!마크" -> handleMark(event, parts);
+                case "!appoint", "!임명" -> handleAppoint(event, parts);
+                case "!revoke", "!박탈" -> handleRevoke(event, parts);
+                case "!rank", "!계급" -> handleRankLookup(event);
+                case "!ranks", "!ranklist", "!계급목록" -> handleRankList(event);
+                case "!royal", "!왕실" -> handleRoyal(event);
+                case "!vacancy", "!왕위공석" -> handleVacancy(event);
+                case "!history", "!연대기" -> handleHistory(event);
+                case "!list", "!registry", "!리스트" -> handleRegistry(event);
+                case "!rolecheck", "!역할점검" -> handleRoleCheck(event);
+                case "!reset", "!초기화" -> handleReset(event);
+                case "!language", "!lang", "!언어" -> handleLanguage(event, parts);
+                case "!help", "!commands", "!도움말", "!명령어" -> sendHelp(event);
                 default -> {
                     // Ignore unrelated '!' messages from other bots/users
                 }
@@ -170,40 +174,51 @@ public class DiscordCommandHandler extends ListenerAdapter {
             boolean isAdmin = isAdmin(caller);
 
             if (recOpt.isEmpty()) {
-                reply(event, "❌ `" + mcName + "` 플레이어 기록을 찾을 수 없습니다.");
+                reply(event, I18n.text(
+                        "❌ No player record found for `" + mcName + "`.",
+                        "❌ `" + mcName + "` 플레이어 기록을 찾을 수 없습니다."));
                 return;
             }
             PlayerRecord rec = recOpt.get();
             boolean isOwner = rec.discordId() != null && rec.discordId().equals(event.getAuthor().getId());
 
             if (!isAdmin && !isOwner) {
-                reply(event, "⚠️ 다른 사용자의 계정 연결 상세 정보는 조회할 수 없습니다.");
+                reply(event, I18n.text(
+                        "⚠️ You cannot view another user's linked account details.",
+                        "⚠️ 다른 사용자의 계정 연결 상세 정보는 조회할 수 없습니다."));
                 return;
             }
 
             ImperialState state = imperialRepository.getState();
             String rankText = rec.verified()
                     ? MessageFormatter.formatRankTitle(rec.rank(), state.tsarGeneration())
-                    : "미인증";
+                    : I18n.text("Unverified", "미인증");
             String uuidDisplay = isAdmin ? rec.uuid().toString() : MessageFormatter.maskUuid(rec.uuid().toString());
             boolean isTsar = rec.uuid().equals(state.currentTsarUuid());
 
             EmbedBuilder embed = new EmbedBuilder()
-                    .setTitle("계정 인증 상태 조회")
-                    .addField("Minecraft 닉네임", rec.minecraftName(), true)
+                    .setTitle(I18n.text("Account Verification Status", "계정 인증 상태 조회"))
+                    .addField(I18n.text("Minecraft Name", "Minecraft 닉네임"), rec.minecraftName(), true)
                     .addField("UUID", uuidDisplay, true)
-                    .addField("인증 여부", rec.verified() ? "완료" : "미인증", true)
-                    .addField("Discord 연결", rec.discordId() != null ? "<@" + rec.discordId() + ">" : "미연결", true)
-                    .addField("현재 계급", rankText, true)
-                    .addField("현재 차르 여부", isTsar ? "예" : "아니오", true)
+                    .addField(I18n.text("Verified", "인증 여부"),
+                            rec.verified() ? I18n.text("Yes", "완료") : I18n.text("No", "미인증"), true)
+                    .addField(I18n.text("Discord Link", "Discord 연결"),
+                            rec.discordId() != null ? "<@" + rec.discordId() + ">" : I18n.text("Not linked", "미연결"), true)
+                    .addField(I18n.text("Current Rank", "현재 계급"), rankText, true)
+                    .addField(I18n.text("Current Tsar", "현재 차르 여부"),
+                            isTsar ? I18n.text("Yes", "예") : I18n.text("No", "아니오"), true)
                     .setColor(new Color(IMPERIAL_GOLD));
             event.getChannel().sendMessageEmbeds(embed.build()).queue();
             return;
         }
 
         String usage = configManager.isRequireGameCode()
-                ? "사용법: `!마크 <마인크래프트닉네임> <인증코드>` 또는 `!마크 <마인크래프트닉네임>`"
-                : "사용법: `!마크 <마인크래프트닉네임>` (서버 접속 중인 미인증 계정은 바로 연동됩니다)";
+                ? I18n.text(
+                        "Usage: `!link <MinecraftName> <code>` or `!link <MinecraftName>`",
+                        "사용법: `!마크 <마인크래프트닉네임> <인증코드>` 또는 `!마크 <마인크래프트닉네임>`")
+                : I18n.text(
+                        "Usage: `!link <MinecraftName>` (links immediately if online and unverified)",
+                        "사용법: `!마크 <마인크래프트닉네임>` (서버 접속 중인 미인증 계정은 바로 연동됩니다)");
         reply(event, usage);
     }
 
@@ -211,13 +226,17 @@ public class DiscordCommandHandler extends ListenerAdapter {
         boolean isAdmin = isAdmin(event.getMember());
         boolean isTsar = isTsar(event.getMember());
         if (!isAdmin && !isTsar) {
-            reply(event, "⛔ 이 명령어는 **차르** 또는 Discord 서버 관리자(Administrator)만 실행할 수 있습니다.");
+            reply(event, I18n.text(
+                    "⛔ This command can only be used by the **Tsar** or a Discord server Administrator.",
+                    "⛔ 이 명령어는 **차르** 또는 Discord 서버 관리자(Administrator)만 실행할 수 있습니다."));
             return;
         }
         String actorTag = event.getAuthor().getName();
         if (parts.length == 1) {
             if (!isAdmin) {
-                reply(event, "⛔ 무작위 차르 선출은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `신민` · `농노`를 임명/박탈할 수 있습니다.)");
+                reply(event, I18n.text(
+                        "⛔ Random Tsar selection is for Administrators only. (The Tsar can appoint/revoke `Noble`, `Subject`, and `Serf`.)",
+                        "⛔ 무작위 차르 선출은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `신민` · `농노`를 임명/박탈할 수 있습니다.)"));
                 return;
             }
             RankChangeResult result = plugin.getRankManager().appointRandomTsar(actorTag);
@@ -229,26 +248,35 @@ public class DiscordCommandHandler extends ListenerAdapter {
             if (plugin.getDiscordAnnouncementManager() != null) {
                 plugin.getDiscordAnnouncementManager().sendTsarAppointedAnnouncement(
                         result.targetRecord(), result.tsarGeneration(),
-                        "관리자 무작위 임명 (" + actorTag + ")", result.displacedTsar());
+                        I18n.text("Random Admin Appointment (" + actorTag + ")", "관리자 무작위 임명 (" + actorTag + ")"),
+                        result.displacedTsar());
             }
             return;
         }
         if (parts.length < 3) {
-            reply(event, "사용법: `!임명 <귀족|신민|농노> @사용자` (관리자: `!임명`, `!임명 차르 @사용자` 가능)");
+            reply(event, I18n.text(
+                    "Usage: `!appoint <noble|subject|serf> @user` (Admin: `!appoint`, `!appoint tsar @user`)",
+                    "사용법: `!임명 <귀족|신민|농노> @사용자` (관리자: `!임명`, `!임명 차르 @사용자` 가능)"));
             return;
         }
         Optional<Rank> rankOpt = Rank.fromKoreanOrCode(parts[1]);
         if (rankOpt.isEmpty()) {
-            reply(event, "❌ 올바르지 않은 계급입니다. (`차르`, `귀족`, `신민`, `농노`)");
+            reply(event, I18n.text(
+                    "❌ Invalid rank. (`tsar`, `noble`, `subject`, `serf`)",
+                    "❌ 올바르지 않은 계급입니다. (`차르`, `귀족`, `신민`, `농노`)"));
             return;
         }
         if (rankOpt.get() == Rank.TSAR && !isAdmin) {
-            reply(event, "⛔ 차르 임명은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `신민` · `농노`를 임명/박탈할 수 있습니다.)");
+            reply(event, I18n.text(
+                    "⛔ Only server Administrators can appoint a Tsar. (The Tsar can appoint/revoke `Noble`, `Subject`, and `Serf`.)",
+                    "⛔ 차르 임명은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `신민` · `농노`를 임명/박탈할 수 있습니다.)"));
             return;
         }
         List<User> mentionedUsers = event.getMessage().getMentions().getUsers();
         if (mentionedUsers.isEmpty()) {
-            reply(event, "❌ 대상 사용자를 `@멘션`으로 지정하세요.");
+            reply(event, I18n.text(
+                    "❌ Please specify the target user with an `@mention`.",
+                    "❌ 대상 사용자를 `@멘션`으로 지정하세요."));
             return;
         }
         User targetUser = mentionedUsers.get(0);
@@ -261,14 +289,18 @@ public class DiscordCommandHandler extends ListenerAdapter {
             }
         }
         if (targetMember == null) {
-            reply(event, "❌ 대상 사용자가 현재 Discord 서버에 없습니다.");
+            reply(event, I18n.text(
+                    "❌ That user is not currently in this Discord server.",
+                    "❌ 대상 사용자가 현재 Discord 서버에 없습니다."));
             return;
         }
 
         if (!isAdmin) {
             Optional<PlayerRecord> existingTarget = playerRepository.findByDiscordId(targetUser.getId());
             if (existingTarget.isPresent() && existingTarget.get().rank() == Rank.TSAR) {
-                reply(event, "⛔ 차르 계급 변경은 서버 관리자(Administrator)만 실행할 수 있습니다.");
+                reply(event, I18n.text(
+                        "⛔ Only server Administrators can change the Tsar's rank.",
+                        "⛔ 차르 계급 변경은 서버 관리자(Administrator)만 실행할 수 있습니다."));
                 return;
             }
         }
@@ -284,11 +316,14 @@ public class DiscordCommandHandler extends ListenerAdapter {
             if (result.newRank() == Rank.TSAR) {
                 plugin.getDiscordAnnouncementManager().sendTsarAppointedAnnouncement(
                         result.targetRecord(), result.tsarGeneration(),
-                        "관리자 임명 (" + actorTag + ")", result.displacedTsar());
+                        I18n.text("Admin Appointment (" + actorTag + ")", "관리자 임명 (" + actorTag + ")"),
+                        result.displacedTsar());
             } else {
                 plugin.getDiscordAnnouncementManager().sendRankChangeAnnouncement(
                         result.targetRecord(), result.previousRank(), result.newRank(),
-                        result.tsarGeneration(), isAdmin ? "임명" : "차르 임명", actorTag, result.throneBecameVacant());
+                        result.tsarGeneration(),
+                        isAdmin ? I18n.text("Appointment", "임명") : I18n.text("Tsar Appointment", "차르 임명"),
+                        actorTag, result.throneBecameVacant());
             }
         }
     }
@@ -297,25 +332,35 @@ public class DiscordCommandHandler extends ListenerAdapter {
         boolean isAdmin = isAdmin(event.getMember());
         boolean isTsar = isTsar(event.getMember());
         if (!isAdmin && !isTsar) {
-            reply(event, "⛔ 이 명령어는 **차르** 또는 Discord 서버 관리자(Administrator)만 실행할 수 있습니다.");
+            reply(event, I18n.text(
+                    "⛔ This command can only be used by the **Tsar** or a Discord server Administrator.",
+                    "⛔ 이 명령어는 **차르** 또는 Discord 서버 관리자(Administrator)만 실행할 수 있습니다."));
             return;
         }
         if (parts.length < 3) {
-            reply(event, "사용법: `!박탈 <귀족|농노> @사용자` (관리자: `!박탈 차르 @사용자` 가능)");
+            reply(event, I18n.text(
+                    "Usage: `!revoke <noble|serf> @user` (Admin: `!revoke tsar @user`)",
+                    "사용법: `!박탈 <귀족|농노> @사용자` (관리자: `!박탈 차르 @사용자` 가능)"));
             return;
         }
         Optional<Rank> rankOpt = Rank.fromKoreanOrCode(parts[1]);
         if (rankOpt.isEmpty()) {
-            reply(event, "❌ 올바르지 않은 계급입니다. (`차르`, `귀족`, `신민`, `농노`)");
+            reply(event, I18n.text(
+                    "❌ Invalid rank. (`tsar`, `noble`, `subject`, `serf`)",
+                    "❌ 올바르지 않은 계급입니다. (`차르`, `귀족`, `신민`, `농노`)"));
             return;
         }
         if (rankOpt.get() == Rank.TSAR && !isAdmin) {
-            reply(event, "⛔ 차르 박탈은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `농노`를 박탈할 수 있습니다.)");
+            reply(event, I18n.text(
+                    "⛔ Only server Administrators can revoke the Tsar rank. (The Tsar can revoke `Noble` and `Serf`.)",
+                    "⛔ 차르 박탈은 서버 관리자(Administrator)만 실행할 수 있습니다. (차르는 `귀족` · `농노`를 박탈할 수 있습니다.)"));
             return;
         }
         List<User> mentionedUsers = event.getMessage().getMentions().getUsers();
         if (mentionedUsers.isEmpty()) {
-            reply(event, "❌ 대상 사용자를 `@멘션`으로 지정하세요.");
+            reply(event, I18n.text(
+                    "❌ Please specify the target user with an `@mention`.",
+                    "❌ 대상 사용자를 `@멘션`으로 지정하세요."));
             return;
         }
         User targetUser = mentionedUsers.get(0);
@@ -330,7 +375,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
         if (plugin.getDiscordAnnouncementManager() != null) {
             plugin.getDiscordAnnouncementManager().sendRankChangeAnnouncement(
                     result.targetRecord(), result.previousRank(), result.newRank(),
-                    result.tsarGeneration(), "박탈", actorTag, result.throneBecameVacant());
+                    result.tsarGeneration(), I18n.text("Revocation", "박탈"), actorTag, result.throneBecameVacant());
         }
     }
 
@@ -339,13 +384,17 @@ public class DiscordCommandHandler extends ListenerAdapter {
         User target = mentioned.isEmpty() ? event.getAuthor() : mentioned.get(0);
         Optional<PlayerRecord> recOpt = playerRepository.findByDiscordId(target.getId());
         if (recOpt.isEmpty() || !recOpt.get().verified()) {
-            reply(event, "ℹ️ <@" + target.getId() + "> 님은 아직 Minecraft 계정이 연동되어 있지 않습니다.");
+            reply(event, I18n.text(
+                    "ℹ️ <@" + target.getId() + "> has not linked a Minecraft account yet.",
+                    "ℹ️ <@" + target.getId() + "> 님은 아직 Minecraft 계정이 연동되어 있지 않습니다."));
             return;
         }
         PlayerRecord rec = recOpt.get();
         ImperialState state = imperialRepository.getState();
         String title = MessageFormatter.formatRankTitle(rec.rank(), state.tsarGeneration());
-        reply(event, "**" + rec.minecraftName() + "** (<@" + target.getId() + ">) 님의 현재 계급: **" + title + "**");
+        reply(event, I18n.text(
+                "**" + rec.minecraftName() + "** (<@" + target.getId() + ">) — Current Rank: **" + title + "**",
+                "**" + rec.minecraftName() + "** (<@" + target.getId() + ">) 님의 현재 계급: **" + title + "**"));
     }
 
     private void handleRankList(MessageReceivedEvent event) {
@@ -364,7 +413,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
             sb.append("\n");
         }
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("계급목록")
+                .setTitle(I18n.text("Ranks", "계급목록"))
                 .setDescription(sb.toString().trim())
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
@@ -373,7 +422,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
     private void handleRoyal(MessageReceivedEvent event) {
         ImperialState state = imperialRepository.getState();
         StringBuilder sb = new StringBuilder();
-        sb.append("**차르**\n");
+        sb.append("**").append(Rank.TSAR.getDisplayName()).append("**\n");
         if (state.throneStatus() == ThroneStatus.OCCUPIED && state.currentTsarUuid() != null) {
             Optional<PlayerRecord> tsarOpt = playerRepository.findByUuid(state.currentTsarUuid());
             if (tsarOpt.isPresent()) {
@@ -381,16 +430,16 @@ public class DiscordCommandHandler extends ListenerAdapter {
                 sb.append("<@").append(tsar.discordId()).append("> - ").append(tsar.minecraftName())
                         .append(" (").append(MessageFormatter.formatTsarRoleName(state.tsarGeneration())).append(")\n");
             } else {
-                sb.append("데이터 확인 불가\n");
+                sb.append(I18n.text("Data unavailable\n", "데이터 확인 불가\n"));
             }
         } else {
-            sb.append("현재 왕위가 공석입니다.\n");
+            sb.append(I18n.text("The throne is currently vacant.\n", "현재 왕위가 공석입니다.\n"));
         }
 
-        sb.append("\n**귀족**\n");
+        sb.append("\n**").append(Rank.NOBLE.getDisplayName()).append("**\n");
         List<PlayerRecord> nobles = playerRepository.findVerifiedByRank(Rank.NOBLE);
         if (nobles.isEmpty()) {
-            sb.append("없음\n");
+            sb.append(I18n.none()).append("\n");
         } else {
             for (PlayerRecord noble : nobles) {
                 sb.append("<@").append(noble.discordId()).append("> - ").append(noble.minecraftName()).append("\n");
@@ -398,7 +447,7 @@ public class DiscordCommandHandler extends ListenerAdapter {
         }
 
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("왕실")
+                .setTitle(I18n.text("Royal Court", "왕실"))
                 .setDescription(sb.toString().trim())
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
@@ -408,39 +457,49 @@ public class DiscordCommandHandler extends ListenerAdapter {
         ImperialState state = imperialRepository.getState();
         if (state.throneStatus() == ThroneStatus.OCCUPIED && state.currentTsarUuid() != null) {
             Optional<PlayerRecord> tsarOpt = playerRepository.findByUuid(state.currentTsarUuid());
-            String name = tsarOpt.map(PlayerRecord::minecraftName).orElse("알 수 없음");
-            reply(event, "👑 현재 왕위는 **재위 중**입니다. (" + MessageFormatter.formatTsarRoleName(state.tsarGeneration()) + " — " + name + ")");
+            String name = tsarOpt.map(PlayerRecord::minecraftName).orElse(I18n.unknown());
+            reply(event, I18n.text(
+                    "👑 The throne is currently **occupied**. (" + MessageFormatter.formatTsarRoleName(state.tsarGeneration()) + " — " + name + ")",
+                    "👑 현재 왕위는 **재위 중**입니다. (" + MessageFormatter.formatTsarRoleName(state.tsarGeneration()) + " — " + name + ")"));
             return;
         }
         String reasonText = switch (state.vacancyReason()) {
-            case ADMIN_REMOVAL -> "관리자 박탈 (자동 선출 비활성)";
-            case NO_CANDIDATE_AFTER_DEATH -> "차르 사망 후 후보자 부족 (적격자 접속 시 자동 선출)";
-            default -> "최초 차르 임명 대기 중";
+            case ADMIN_REMOVAL -> I18n.text("Removed by administrator (auto-selection disabled)", "관리자 박탈 (자동 선출 비활성)");
+            case NO_CANDIDATE_AFTER_DEATH -> I18n.text(
+                    "No eligible candidates after Tsar death (auto-filled on next eligible join)",
+                    "차르 사망 후 후보자 부족 (적격자 접속 시 자동 선출)");
+            default -> I18n.text("Awaiting initial Tsar appointment", "최초 차르 임명 대기 중");
         };
-        reply(event, "⚠️ 현재 왕위는 **공석**입니다. 사유: " + reasonText);
+        reply(event, I18n.text(
+                "⚠️ The throne is currently **vacant**. Reason: " + reasonText,
+                "⚠️ 현재 왕위는 **공석**입니다. 사유: " + reasonText));
     }
 
     private void handleHistory(MessageReceivedEvent event) {
         List<SuccessionRecord> records = plugin.getImperialHistoryManager().getRecentHistory(10);
         if (records.isEmpty()) {
-            reply(event, "ℹ️ 아직 기록된 왕위 계승 연대기가 없습니다.");
+            reply(event, I18n.text(
+                    "ℹ️ No succession history has been recorded yet.",
+                    "ℹ️ 아직 기록된 왕위 계승 연대기가 없습니다."));
             return;
         }
         StringBuilder sb = new StringBuilder();
         for (SuccessionRecord rec : records) {
             String newName = rec.newTsarUuid() == null
-                    ? "공석"
+                    ? I18n.text("Vacant", "공석")
                     : playerRepository.findByUuid(rec.newTsarUuid())
                             .map(PlayerRecord::minecraftName)
                             .orElse(MessageFormatter.maskUuid(rec.newTsarUuid().toString()));
             String time = TimeUtil.formatDateTime(rec.createdAt(), configManager.getTimezone());
-            String genLabel = rec.generation() > 0 ? MessageFormatter.formatTsarRoleName(rec.generation()) : "초기화";
+            String genLabel = rec.generation() > 0
+                    ? MessageFormatter.formatTsarRoleName(rec.generation())
+                    : I18n.text("Reset", "초기화");
             sb.append("• **").append(genLabel).append("** — ")
                     .append(newName)
                     .append(" (").append(rec.deathCause()).append(", ").append(time).append(")\n");
         }
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("연대기")
+                .setTitle(I18n.text("History", "연대기"))
                 .setDescription(sb.toString().trim())
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
@@ -452,7 +511,9 @@ public class DiscordCommandHandler extends ListenerAdapter {
         }
         DiscordRegistryManager registryManager = plugin.getDiscordRegistryManager();
         if (registryManager == null) {
-            reply(event, "❌ 인원 명부 관리자가 초기화되지 않았습니다.");
+            reply(event, I18n.text(
+                    "❌ Registry manager is not initialized.",
+                    "❌ 인원 명부 관리자가 초기화되지 않았습니다."));
             return;
         }
         DiscordRegistryManager.RefreshResult result = registryManager.refreshRegistry(true, "manual-command");
@@ -469,12 +530,14 @@ public class DiscordCommandHandler extends ListenerAdapter {
             return;
         }
         if (plugin.getDiscordRoleManager() == null) {
-            reply(event, "❌ 역할 관리자가 초기화되지 않았습니다.");
+            reply(event, I18n.text(
+                    "❌ Role manager is not initialized.",
+                    "❌ 역할 관리자가 초기화되지 않았습니다."));
             return;
         }
         String report = plugin.getDiscordRoleManager().buildRoleDiagnosticReport();
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("역할 점검")
+                .setTitle(I18n.text("Role Check", "역할 점검"))
                 .setDescription(report)
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
@@ -493,39 +556,101 @@ public class DiscordCommandHandler extends ListenerAdapter {
         }
     }
 
+    private void handleLanguage(MessageReceivedEvent event, String[] parts) {
+        if (!requireAdmin(event)) {
+            return;
+        }
+        if (parts.length < 2) {
+            reply(event, I18n.text(
+                    "Current language: **" + I18n.get().getNativeName() + "** (`" + I18n.get().getCode()
+                            + "`) — Usage: `!language <en|ko>`",
+                    "현재 언어: **" + I18n.get().getNativeName() + "** (`" + I18n.get().getCode()
+                            + "`) — 사용법: `!language <en|ko>`"));
+            return;
+        }
+        Optional<Language> langOpt = Language.parse(parts[1]);
+        if (langOpt.isEmpty()) {
+            reply(event, I18n.text(
+                    "❌ Unsupported language. Available: `en` (English), `ko` (한국어)",
+                    "❌ 지원하지 않는 언어입니다. 사용 가능: `en` (English), `ko` (한국어)"));
+            return;
+        }
+        Language targetLang = langOpt.get();
+        plugin.setLanguage(targetLang);
+        reply(event, targetLang == Language.KO
+                ? "✅ 언어가 **한국어 (ko)** 로 변경되었습니다. Discord 메시지, 마인크래프트 채팅·칭호·TAB 목록·명부가 모두 한국어로 표시됩니다."
+                : "✅ Language has been set to **English (en)**. Discord messages, Minecraft chat, nametags, TAB list, and the registry now use English.");
+    }
+
     private void sendHelp(MessageReceivedEvent event) {
-        String verifySection = configManager.isRequireGameCode()
-                ? """
-                • `!마크 <닉네임> <인증코드>` — Minecraft 계정 최초 연동
-                • `!마크 <닉네임>` — 인증 여부 및 계급 조회
-                """
-                : """
-                • `!마크 <닉네임>` — 접속 중인 미인증 계정 즉시 연동 / 인증된 계정 상태 조회
-                """;
-        String help = """
-                **계정 인증**
-                """ + verifySection + """
-                
-                **조회**
-                • `!계급 @사용자` — 대상 계급 조회
-                • `!계급목록` — 계급별 인원 현황
-                • `!왕실` — 현재 차르 및 귀족 현황
-                • `!왕위공석` — 왕위 공석 여부 확인
-                • `!연대기` — 최근 왕위 계승 연대기 조회
-                
-                **차르 / 관리자**
-                • `!임명 <귀족|신민|농노> @사용자`
-                • `!박탈 <귀족|농노> @사용자`
-                
-                **관리자 전용**
-                • `!임명` — 기존 차르 제외 인증된 인원 중 무작위 차르 선출
-                • `!임명 차르 @사용자` / `!박탈 차르 @사용자`
-                • `!리스트` — 인원 명부 채널 생성 및 즉시 갱신
-                • `!역할점검` — Discord 역할 ID·권한·위치 점검
-                • `!초기화` — 차르 대수 초기화 및 전원 신민 전환
-                """;
+        String help;
+        if (I18n.isKorean()) {
+            String verifySection = configManager.isRequireGameCode()
+                    ? """
+                    • `!마크 <닉네임> <인증코드>` (`!link`) — Minecraft 계정 최초 연동
+                    • `!마크 <닉네임>` — 인증 여부 및 계급 조회
+                    """
+                    : """
+                    • `!마크 <닉네임>` (`!link`) — 접속 중인 미인증 계정 즉시 연동 / 상태 조회
+                    """;
+            help = """
+                    **계정 인증**
+                    """ + verifySection + """
+                    
+                    **조회**
+                    • `!계급 @사용자` (`!rank`) — 대상 계급 조회
+                    • `!계급목록` (`!ranks`) — 계급별 인원 현황
+                    • `!왕실` (`!royal`) — 현재 차르 및 귀족 현황
+                    • `!왕위공석` (`!vacancy`) — 왕위 공석 여부 확인
+                    • `!연대기` (`!history`) — 최근 왕위 계승 연대기 조회
+                    
+                    **차르 / 관리자**
+                    • `!임명 <귀족|신민|농노> @사용자` (`!appoint`)
+                    • `!박탈 <귀족|농노> @사용자` (`!revoke`)
+                    
+                    **관리자 전용**
+                    • `!임명` — 기존 차르 제외 인증된 인원 중 무작위 차르 선출
+                    • `!임명 차르 @사용자` / `!박탈 차르 @사용자`
+                    • `!리스트` (`!list`) — 인원 명부 채널 생성 및 즉시 갱신
+                    • `!역할점검` (`!rolecheck`) — Discord 역할 ID·권한·위치 점검
+                    • `!초기화` (`!reset`) — 차르 대수 초기화 및 전원 신민 전환
+                    • `!language <en|ko>` (`!언어`) — 봇 및 서버 언어 변경
+                    """;
+        } else {
+            String verifySection = configManager.isRequireGameCode()
+                    ? """
+                    • `!link <username> <code>` — Link your Minecraft account
+                    • `!link <username>` — Check verification & rank status
+                    """
+                    : """
+                    • `!link <username>` — Link immediately while online / check status
+                    """;
+            help = """
+                    **Verification**
+                    """ + verifySection + """
+                    
+                    **Info**
+                    • `!rank [@user]` — View rank
+                    • `!ranks` — View member counts per rank
+                    • `!royal` — View current Tsar and Nobles
+                    • `!vacancy` — Check if the throne is vacant
+                    • `!history` — View recent succession history
+                    
+                    **Tsar / Admin**
+                    • `!appoint <noble|subject|serf> @user`
+                    • `!revoke <noble|serf> @user`
+                    
+                    **Admin Only**
+                    • `!appoint` — Pick a random verified player as Tsar (excluding current Tsar)
+                    • `!appoint tsar @user` / `!revoke tsar @user`
+                    • `!list` — Create/refresh the registry channel
+                    • `!rolecheck` — Verify Discord role IDs, permissions, and hierarchy
+                    • `!reset` — Reset Tsar generation and demote all verified players to Subject
+                    • `!language <en|ko>` — Switch bot & server language
+                    """;
+        }
         EmbedBuilder embed = new EmbedBuilder()
-                .setTitle("명령어")
+                .setTitle(I18n.text("Commands", "명령어"))
                 .setDescription(help)
                 .setColor(new Color(IMPERIAL_GOLD));
         event.getChannel().sendMessageEmbeds(embed.build()).queue();
@@ -533,7 +658,9 @@ public class DiscordCommandHandler extends ListenerAdapter {
 
     private boolean requireAdmin(MessageReceivedEvent event) {
         if (!isAdmin(event.getMember())) {
-            reply(event, "⛔ 이 명령어는 Discord 서버 관리자(Administrator)만 실행할 수 있습니다.");
+            reply(event, I18n.text(
+                    "⛔ This command can only be executed by a Discord server Administrator.",
+                    "⛔ 이 명령어는 Discord 서버 관리자(Administrator)만 실행할 수 있습니다."));
             return false;
         }
         return true;

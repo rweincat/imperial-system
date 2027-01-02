@@ -17,6 +17,8 @@ import pet.imperial.system.discord.DiscordManager;
 import pet.imperial.system.discord.DiscordRegistryManager;
 import pet.imperial.system.discord.DiscordRoleManager;
 import pet.imperial.system.history.ImperialHistoryManager;
+import pet.imperial.system.i18n.I18n;
+import pet.imperial.system.i18n.Language;
 import pet.imperial.system.location.LocationReporter;
 import pet.imperial.system.nametag.NametagManager;
 import pet.imperial.system.nametag.RoleColorManager;
@@ -84,7 +86,7 @@ public class ImperialSystem extends JavaPlugin {
         try {
             databaseManager.initialize(configManager.getDatabaseFile());
         } catch (Exception ex) {
-            getLogger().log(Level.SEVERE, "[ImperialSystem] SQLite 초기화 실패로 플러그인을 비활성화합니다.", ex);
+            getLogger().log(Level.SEVERE, "[ImperialSystem] Disabling plugin due to SQLite initialization failure.", ex);
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -92,6 +94,8 @@ public class ImperialSystem extends JavaPlugin {
         // 3. Initialize repositories & core managers (loads existing state cleanly)
         playerRepository = new PlayerRepository(databaseManager);
         imperialRepository = new ImperialRepository(databaseManager);
+        I18n.set(imperialRepository.getState().language());
+        getLogger().info("[ImperialSystem] Active language: " + I18n.get().getCode());
         successionRepository = new SuccessionRepository(databaseManager);
         verificationRepository = new VerificationRepository(databaseManager);
         pendingActionRepository = new PendingActionRepository(databaseManager);
@@ -138,7 +142,10 @@ public class ImperialSystem extends JavaPlugin {
                 this
         );
 
-        PluginCommand imperialCmd = getCommand("제국");
+        PluginCommand imperialCmd = getCommand("imperial");
+        if (imperialCmd == null) {
+            imperialCmd = getCommand("제국");
+        }
         if (imperialCmd != null) {
             VerificationCommand vc = new VerificationCommand(this, verificationManager, playerRepository);
             imperialCmd.setExecutor(vc);
@@ -161,7 +168,7 @@ public class ImperialSystem extends JavaPlugin {
         // 7. Restore currently online players' ranks, effects, and nametags
         synchronizationManager.restoreOnlinePlayers();
 
-        getLogger().info("[ImperialSystem] 정상 활성화되었습니다.");
+        getLogger().info("[ImperialSystem] Enabled successfully.");
     }
 
     private void registerTasks() {
@@ -251,7 +258,29 @@ public class ImperialSystem extends JavaPlugin {
             databaseManager.close();
         }
 
-        getLogger().info("[ImperialSystem] 정상 종료되었습니다.");
+        getLogger().info("[ImperialSystem] Disabled cleanly.");
+    }
+
+    public void setLanguage(Language language) {
+        Language safe = language == null ? Language.EN : language;
+        imperialRepository.updateLanguage(safe);
+        I18n.set(safe);
+
+        if (nametagManager != null) {
+            nametagManager.updateAllOnline();
+        }
+        int gen = imperialRepository.getState().tsarGeneration();
+        if (discordRoleManager != null) {
+            if (gen > 0) {
+                discordRoleManager.renameTsarRole(gen);
+            } else {
+                discordRoleManager.resetTsarRoleName();
+            }
+        }
+        if (discordRegistryManager != null && configManager.isRegistryEnabled()) {
+            discordRegistryManager.requestRefresh("language-change:" + safe.getCode());
+        }
+        getLogger().info("[ImperialSystem] Language changed to: " + safe.getCode());
     }
 
     public ConfigManager getConfigManager() {

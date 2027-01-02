@@ -26,12 +26,12 @@ public final class TimeUtil {
 
     public static ZoneId safeZoneId(String raw) {
         if (raw == null || raw.isBlank()) {
-            return ZoneId.of("Asia/Seoul");
+            return ZoneId.of("UTC");
         }
         try {
             return ZoneId.of(raw.trim());
         } catch (Exception ignored) {
-            return ZoneId.of("Asia/Seoul");
+            return ZoneId.of("UTC");
         }
     }
 }

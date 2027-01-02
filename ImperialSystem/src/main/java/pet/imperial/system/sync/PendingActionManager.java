@@ -72,7 +72,7 @@ public class PendingActionManager {
                     repository.markFailedAttempt(action.actionId(), MAX_RETRIES, now);
                 }
             } catch (Exception ex) {
-                logger.warning("[PendingAction] 재시도 실패 (#" + action.actionId() + ", " + action.actionType() + "): " + ex.getMessage());
+                logger.warning("[PendingAction] Retry failed (#" + action.actionId() + ", " + action.actionType() + "): " + ex.getMessage());
                 repository.markFailedAttempt(action.actionId(), MAX_RETRIES, now);
             }
         }

@@ -1,18 +1,19 @@
-import { Crown, Shield, ScrollText, Users, Terminal, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Crown, Shield, ScrollText, Users, Terminal, CheckCircle2, AlertCircle, Globe } from 'lucide-react';
 
 const MODULES = [
-  { group: '문서 & 빌드', files: ['SPEC.md', 'README.md', '.gitignore', 'build.gradle', 'settings.gradle', 'plugin.yml', 'config.yml'] },
-  { group: '핵심 & DB', files: ['ImperialSystem.java', 'ConfigManager.java', 'DatabaseManager.java', 'PlayerRepository.java', 'ImperialRepository.java', 'SuccessionRepository.java', 'VerificationRepository.java', 'PendingActionRepository.java'] },
-  { group: '계급 & 계승', files: ['Rank.java', 'RankCapacityManager.java', 'RankEffectManager.java', 'RankManager.java', 'DeathCauseResolver.java', 'SuccessorSelector.java', 'SuccessionManager.java', 'SuccessionListener.java', 'ImperialHistoryManager.java'] },
-  { group: '인증·위치·칭호', files: ['VerificationManager.java', 'VerificationCommand.java', 'LocationReporter.java', 'RoleColorManager.java', 'NametagManager.java'] },
-  { group: 'Discord & 동기화', files: ['DiscordManager.java', 'DiscordRoleManager.java', 'DiscordAnnouncementManager.java', 'DiscordRegistryManager.java', 'DiscordCommandHandler.java', 'PendingActionManager.java', 'SynchronizationManager.java'] },
+  { group: 'Docs & Build', files: ['SPEC.md', 'README.md', 'docs/SETUP.md', '.gitignore', 'build.gradle', 'settings.gradle', 'plugin.yml', 'config.yml'] },
+  { group: 'Core & DB', files: ['ImperialSystem.java', 'ConfigManager.java', 'DatabaseManager.java', 'PlayerRepository.java', 'ImperialRepository.java', 'SuccessionRepository.java', 'VerificationRepository.java', 'PendingActionRepository.java'] },
+  { group: 'i18n & Utilities', files: ['Language.java', 'I18n.java', 'MessageFormatter.java', 'TimeUtil.java'] },
+  { group: 'Ranks & Succession', files: ['Rank.java', 'RankCapacityManager.java', 'RankEffectManager.java', 'RankManager.java', 'DeathCauseResolver.java', 'SuccessorSelector.java', 'SuccessionManager.java', 'SuccessionListener.java', 'ImperialHistoryManager.java'] },
+  { group: 'Auth, Location & Tags', files: ['VerificationManager.java', 'VerificationCommand.java', 'LocationReporter.java', 'RoleColorManager.java', 'NametagManager.java'] },
+  { group: 'Discord & Sync', files: ['DiscordManager.java', 'DiscordRoleManager.java', 'DiscordAnnouncementManager.java', 'DiscordRegistryManager.java', 'DiscordCommandHandler.java', 'ImperialChatCommandListener.java', 'PendingActionManager.java', 'SynchronizationManager.java'] },
 ];
 
 const RANKS = [
-  { name: '차르', ru: 'Царь', cap: '1명', effect: '행운 II · 신속 II', color: 'border-amber-500/40 text-amber-300' },
-  { name: '귀족', ru: 'Дворяне', cap: '2명', effect: '행운 I · 힘 I', color: 'border-sky-400/40 text-sky-300' },
-  { name: '신민', ru: 'Подданные', cap: '무제한', effect: '특수 효과 없음', color: 'border-zinc-500/40 text-zinc-200' },
-  { name: '농노', ru: 'Крепостные', cap: '2명', effect: '구속 I', color: 'border-rose-400/40 text-rose-300' },
+  { name: 'Tsar', cap: '1', effect: 'Luck III · Speed II · Haste II · Strength I · Resistance I · Regen I · Health Boost III', color: 'border-amber-500/40 text-amber-300' },
+  { name: 'Noble', cap: '2', effect: 'Luck II · Speed I · Haste I · Strength I', color: 'border-sky-400/40 text-sky-300' },
+  { name: 'Subject', cap: 'Unlimited', effect: 'No effects', color: 'border-zinc-500/40 text-zinc-200' },
+  { name: 'Serf', cap: '2', effect: 'Slowness I · Mining Fatigue I', color: 'border-rose-400/40 text-rose-300' },
 ];
 
 export default function App() {
@@ -25,8 +26,9 @@ export default function App() {
             <h1 className="text-3xl font-semibold tracking-tight text-white">ImperialSystem</h1>
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
-            Minecraft Paper 1.21.4 플러그인과 JDA 6 내장 Discord 봇을 통합한 계급·왕위 계승·위치 공개·RGB 칭호 시스템 프로젝트입니다.
-            전체 Gradle 소스와 문서는 <code className="text-amber-300">/ImperialSystem/</code> 경로에 생성되어 있습니다.
+            Minecraft Paper 1.21.4 plugin with an embedded JDA 6 Discord bot for imperial ranks,
+            automatic throne succession, Tsar location broadcasts, and RGB overhead/TAB nametags.
+            Full Gradle sources and documentation live in <code className="text-amber-300">/ImperialSystem/</code>.
           </p>
           <div className="mt-5 flex flex-wrap gap-6 text-xs text-zinc-300">
             <span className="inline-flex items-center gap-1.5">
@@ -34,8 +36,12 @@ export default function App() {
               Java 21 · Paper 1.21.4 · JDA 6.8.0 · SQLite
             </span>
             <span className="inline-flex items-center gap-1.5">
+              <Globe className="h-4 w-4 text-sky-400" />
+              English default · Existing DBs stay Korean · <code className="text-zinc-100">!language en|ko</code>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
               <AlertCircle className="h-4 w-4 text-amber-400" />
-              로컬 환경에서 <code className="text-zinc-100">gradle shadowJar</code> 빌드 필요
+              Build locally with <code className="text-zinc-100">gradle shadowJar</code>
             </span>
           </div>
         </header>
@@ -43,17 +49,16 @@ export default function App() {
         <section className="mt-10">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
             <Shield className="h-4 w-4 text-amber-400" />
-            제국 4계급 구조
+            4-Tier Rank Structure
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {RANKS.map((rank) => (
               <div key={rank.name} className={`rounded-lg border bg-zinc-900/60 p-4 ${rank.color}`}>
                 <div className="flex items-baseline justify-between">
                   <span className="text-base font-semibold text-white">{rank.name}</span>
-                  <span className="text-xs opacity-75">{rank.ru}</span>
+                  <span className="text-xs opacity-75">Cap: {rank.cap}</span>
                 </div>
-                <p className="mt-2 text-xs text-zinc-400">정원: {rank.cap}</p>
-                <p className="mt-1 text-xs text-zinc-300">{rank.effect}</p>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-300">{rank.effect}</p>
               </div>
             ))}
           </div>
@@ -63,31 +68,32 @@ export default function App() {
           <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
               <Terminal className="h-4 w-4 text-amber-400" />
-              로컬 빌드 및 실행
+              Build & Setup
             </h2>
             <pre className="mt-3 overflow-x-auto rounded bg-zinc-950 p-3 text-xs leading-relaxed text-zinc-300">
 {`cd ImperialSystem
 gradle shadowJar
-# 산출물: build/libs/ImperialSystem-1.0.0.jar`}
+# Output: build/libs/ImperialSystem-1.0.0.jar`}
             </pre>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              Discord Developer Portal에서 <span className="text-zinc-200">Server Members Intent</span>와{' '}
-              <span className="text-zinc-200">Message Content Intent</span>를 켠 뒤, 서버의{' '}
-              <code className="text-zinc-200">plugins/ImperialSystem/config.yml</code>에 토큰·서버 ID·채널 ID·역할 ID를 입력하세요.
+              Enable <span className="text-zinc-200">Server Members Intent</span> and{' '}
+              <span className="text-zinc-200">Message Content Intent</span> in the Discord Developer Portal,
+              then configure <code className="text-zinc-200">plugins/ImperialSystem/config.yml</code> with your token, guild ID, channel IDs, and role IDs.
             </p>
           </div>
 
           <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
               <Users className="h-4 w-4 text-amber-400" />
-              주요 명령어
+              Key Commands
             </h2>
             <ul className="mt-3 space-y-1.5 text-xs text-zinc-300">
-              <li><code className="text-amber-300">/제국 인증</code> — 일회용 6자리 인증 코드 발급 (5분)</li>
-              <li><code className="text-amber-300">!마크 &lt;닉네임&gt; &lt;코드&gt;</code> — Discord 계정 연동</li>
-              <li><code className="text-amber-300">!임명 / !박탈 &lt;계급&gt; @사용자</code> — 계급 관리 (관리자)</li>
-              <li><code className="text-amber-300">!리스트</code> — 제국-인원명부 채널 생성/갱신 (관리자)</li>
-              <li><code className="text-amber-300">!계급 / !계급목록 / !왕실 / !왕위공석 / !연대기</code> — 현황 조회</li>
+              <li><code className="text-amber-300">!link &lt;username&gt;</code> — Link online Minecraft account (or check status)</li>
+              <li><code className="text-amber-300">!appoint / !revoke &lt;rank&gt; @user</code> — Manage ranks (Tsar / Admin)</li>
+              <li><code className="text-amber-300">!appoint</code> — Randomly appoint a Tsar (Admin)</li>
+              <li><code className="text-amber-300">!list / !rolecheck / !reset</code> — Registry, role check, reset (Admin)</li>
+              <li><code className="text-amber-300">!language &lt;en|ko&gt;</code> — Switch Discord &amp; Minecraft language (Admin)</li>
+              <li><code className="text-amber-300">!rank / !ranks / !royal / !vacancy / !history</code> — Status queries</li>
             </ul>
           </div>
         </section>
@@ -95,7 +101,7 @@ gradle shadowJar
         <section className="mt-10">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
             <ScrollText className="h-4 w-4 text-amber-400" />
-            생성된 프로젝트 파일 (/ImperialSystem/)
+            Project Files (/ImperialSystem/)
           </h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {MODULES.map((m) => (

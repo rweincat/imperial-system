@@ -5,6 +5,7 @@ import pet.imperial.system.ImperialSystem;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.logging.Level;
@@ -29,14 +30,14 @@ public class DatabaseManager {
 
     public void initialize(String fileName) throws SQLException {
         if (!plugin.getDataFolder().exists() && !plugin.getDataFolder().mkdirs()) {
-            logger.warning("[DB] 플러그인 데이터 폴더 생성에 실패했습니다: " + plugin.getDataFolder().getAbsolutePath());
+            logger.warning("[DB] Failed to create plugin data folder: " + plugin.getDataFolder().getAbsolutePath());
         }
         this.databaseFile = new File(plugin.getDataFolder(), fileName);
 
         try {
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException ex) {
-            throw new SQLException("SQLite JDBC 드라이버를 찾을 수 없습니다.", ex);
+            throw new SQLException("SQLite JDBC driver not found.", ex);
         }
 
         synchronized (dbLock) {
@@ -51,7 +52,7 @@ public class DatabaseManager {
             }
             createSchema(connection);
         }
-        logger.info("[DB] SQLite 연결 및 스키마 초기화 완료: " + databaseFile.getName());
+        logger.info("[DB] SQLite connected and schema initialized: " + databaseFile.getName());
     }
 
     private void createSchema(Connection conn) throws SQLException {
@@ -71,6 +72,8 @@ public class DatabaseManager {
             st.execute("CREATE INDEX IF NOT EXISTS idx_players_name ON players (minecraft_name COLLATE NOCASE);");
             st.execute("CREATE INDEX IF NOT EXISTS idx_players_rank ON players (rank);");
 
+            boolean hadImperialStateTable = tableExists(conn, "imperial_state");
+
             st.execute("""
                     CREATE TABLE IF NOT EXISTS imperial_state (
                         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -80,15 +83,22 @@ public class DatabaseManager {
                         vacancy_reason TEXT NOT NULL DEFAULT 'NONE',
                         registry_channel_id TEXT,
                         registry_message_id TEXT,
-                        last_location_report INTEGER NOT NULL DEFAULT 0
+                        last_location_report INTEGER NOT NULL DEFAULT 0,
+                        language TEXT NOT NULL DEFAULT 'en'
                     );
                     """);
+
+            // Existing servers upgraded from before i18n keep Korean ('ko'); new installs default to English ('en').
+            if (hadImperialStateTable && !columnExists(conn, "imperial_state", "language")) {
+                st.execute("ALTER TABLE imperial_state ADD COLUMN language TEXT NOT NULL DEFAULT 'ko';");
+                logger.info("[DB] Migrated existing database with language='ko' to preserve current server language.");
+            }
 
             st.execute("""
                     INSERT OR IGNORE INTO imperial_state (
                         id, current_tsar_uuid, tsar_generation, throne_status,
-                        vacancy_reason, registry_channel_id, registry_message_id, last_location_report
-                    ) VALUES (1, NULL, 0, 'VACANT', 'NONE', NULL, NULL, 0);
+                        vacancy_reason, registry_channel_id, registry_message_id, last_location_report, language
+                    ) VALUES (1, NULL, 0, 'VACANT', 'NONE', NULL, NULL, 0, 'en');
                     """);
 
             st.execute("""
@@ -132,6 +142,26 @@ public class DatabaseManager {
         }
     }
 
+    private boolean tableExists(Connection conn, String tableName) throws SQLException {
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "SELECT name FROM sqlite_master WHERE type='table' AND name='" + tableName + "'")) {
+            return rs.next();
+        }
+    }
+
+    private boolean columnExists(Connection conn, String tableName, String columnName) throws SQLException {
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("PRAGMA table_info(" + tableName + ")")) {
+            while (rs.next()) {
+                if (columnName.equalsIgnoreCase(rs.getString("name"))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     @FunctionalInterface
     public interface SqlFunction<T> {
         T apply(Connection conn) throws SQLException;
@@ -148,8 +178,8 @@ public class DatabaseManager {
             try {
                 return work.apply(connection);
             } catch (SQLException ex) {
-                logger.log(Level.SEVERE, "[DB] 조회 오류", ex);
-                throw new IllegalStateException("데이터베이스 조회 중 오류가 발생했습니다.", ex);
+                logger.log(Level.SEVERE, "[DB] Query error", ex);
+                throw new IllegalStateException("Database query failed.", ex);
             }
         }
     }
@@ -160,8 +190,8 @@ public class DatabaseManager {
             try {
                 work.accept(connection);
             } catch (SQLException ex) {
-                logger.log(Level.SEVERE, "[DB] 실행 오류", ex);
-                throw new IllegalStateException("데이터베이스 실행 중 오류가 발생했습니다.", ex);
+                logger.log(Level.SEVERE, "[DB] Execute error", ex);
+                throw new IllegalStateException("Database execution failed.", ex);
             }
         }
     }
@@ -180,22 +210,22 @@ public class DatabaseManager {
                 try {
                     connection.rollback();
                 } catch (SQLException rollbackEx) {
-                    logger.log(Level.SEVERE, "[DB] 롤백 실패", rollbackEx);
+                    logger.log(Level.SEVERE, "[DB] Rollback failed", rollbackEx);
                 }
-                logger.log(Level.SEVERE, "[DB] 트랜잭션 오류", ex);
-                throw new IllegalStateException("데이터베이스 트랜잭션 처리 중 오류가 발생했습니다.", ex);
+                logger.log(Level.SEVERE, "[DB] Transaction error", ex);
+                throw new IllegalStateException("Database transaction failed.", ex);
             } catch (RuntimeException ex) {
                 try {
                     connection.rollback();
                 } catch (SQLException rollbackEx) {
-                    logger.log(Level.SEVERE, "[DB] 롤백 실패", rollbackEx);
+                    logger.log(Level.SEVERE, "[DB] Rollback failed", rollbackEx);
                 }
                 throw ex;
             } finally {
                 try {
                     connection.setAutoCommit(previousAutoCommit);
                 } catch (SQLException ex) {
-                    logger.log(Level.WARNING, "[DB] autoCommit 복구 실패", ex);
+                    logger.log(Level.WARNING, "[DB] Failed to restore autoCommit", ex);
                 }
             }
         }
@@ -205,7 +235,7 @@ public class DatabaseManager {
         try {
             if (connection == null || connection.isClosed()) {
                 if (databaseFile == null) {
-                    throw new IllegalStateException("데이터베이스가 초기화되지 않았습니다.");
+                    throw new IllegalStateException("Database has not been initialized.");
                 }
                 connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.getAbsolutePath());
                 connection.setAutoCommit(true);
@@ -216,7 +246,7 @@ public class DatabaseManager {
                 }
             }
         } catch (SQLException ex) {
-            throw new IllegalStateException("SQLite 재연결에 실패했습니다.", ex);
+            throw new IllegalStateException("Failed to reconnect to SQLite.", ex);
         }
     }
 
@@ -233,7 +263,7 @@ public class DatabaseManager {
                         connection.close();
                     }
                 } catch (SQLException ex) {
-                    logger.log(Level.WARNING, "[DB] 연결 종료 중 오류", ex);
+                    logger.log(Level.WARNING, "[DB] Error while closing connection", ex);
                 } finally {
                     connection = null;
                 }

@@ -169,7 +169,7 @@ public class NametagManager {
                 }
             }
         } catch (Exception ex) {
-            logger.warning("[Nametag] 기본 이름표 숨김 팀 처리 실패: " + ex.getMessage());
+            logger.warning("[Nametag] Failed to handle hide-tag scoreboard team: " + ex.getMessage());
         }
 
         // Clean any duplicate plugin-owned TextDisplay passengers

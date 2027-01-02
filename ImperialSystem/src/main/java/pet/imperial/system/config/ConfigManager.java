@@ -114,7 +114,7 @@ public class ConfigManager {
                 String typeName = String.valueOf(typeObj).trim().toLowerCase(Locale.ROOT);
                 PotionEffectType type = Registry.MOB_EFFECT.get(NamespacedKey.minecraft(typeName));
                 if (type == null) {
-                    logger.warning("[Config] 알 수 없는 포션 효과 타입: " + typeName + " (계급: " + rank.name() + ")");
+                    logger.warning("[Config] Unknown potion effect type: " + typeName + " (rank: " + rank.name() + ")");
                     continue;
                 }
                 int amplifier = 0;
@@ -125,7 +125,7 @@ public class ConfigManager {
                     try {
                         amplifier = Math.max(0, Integer.parseInt(String.valueOf(ampObj).trim()));
                     } catch (NumberFormatException ignored) {
-                        logger.warning("[Config] 잘못된 amplifier 값: " + ampObj + " (계급: " + rank.name() + ")");
+                        logger.warning("[Config] Invalid amplifier value: " + ampObj + " (rank: " + rank.name() + ")");
                     }
                 }
                 effects.add(new EffectSpec(type, amplifier));
@@ -141,7 +141,7 @@ public class ConfigManager {
         locationEnabled = cfg.getBoolean("location.enabled", true);
         announceOnJoin = cfg.getBoolean("location.announce-on-join", true);
         locationIntervalMinutes = Math.max(1, cfg.getInt("location.interval-minutes", 60));
-        timezone = TimeUtil.safeZoneId(cfg.getString("location.timezone", "Asia/Seoul"));
+        timezone = TimeUtil.safeZoneId(cfg.getString("location.timezone", "UTC"));
 
         nametagEnabled = cfg.getBoolean("nametag.enabled", true);
         syncDiscordRoleColors = cfg.getBoolean("nametag.sync-discord-role-colors", true);
@@ -152,9 +152,9 @@ public class ConfigManager {
         nametagViewRange = (float) Math.max(0.1, cfg.getDouble("nametag.view-range", 1.0));
 
         registryEnabled = cfg.getBoolean("registry.enabled", true);
-        registryChannelName = sanitize(cfg.getString("registry.channel-name", "제국-인원명부"));
+        registryChannelName = sanitize(cfg.getString("registry.channel-name", "imperial-registry"));
         if (registryChannelName.isEmpty()) {
-            registryChannelName = "제국-인원명부";
+            registryChannelName = "imperial-registry";
         }
         registryAutoCreate = cfg.getBoolean("registry.auto-create", true);
         registryUpdateIntervalMinutes = Math.max(1, cfg.getInt("registry.update-interval-minutes", 5));
@@ -164,7 +164,7 @@ public class ConfigManager {
 
         databaseFile = sanitize(cfg.getString("database.file", "data.db"));
         if (databaseFile.isEmpty() || databaseFile.contains("..") || databaseFile.contains("/") || databaseFile.contains("\\")) {
-            logger.warning("[Config] 잘못된 database.file 값입니다. 기본값 data.db를 사용합니다.");
+            logger.warning("[Config] Invalid database.file value. Falling back to data.db.");
             databaseFile = "data.db";
         }
 
@@ -173,24 +173,24 @@ public class ConfigManager {
 
     private void validateWarnings() {
         if (!discordEnabled) {
-            logger.info("[Config] discord.enabled=false 로 설정되어 Discord 봇이 비활성화됩니다.");
+            logger.info("[Config] discord.enabled=false — Discord bot is disabled.");
             return;
         }
         if (isPlaceholder(discordToken)) {
-            logger.warning("[Config] discord.token 이 설정되지 않았습니다. config.yml 을 확인하세요.");
+            logger.warning("[Config] discord.token is not configured. Check config.yml.");
         }
         if (isPlaceholder(discordGuildId)) {
-            logger.warning("[Config] discord.guild-id 가 설정되지 않았습니다.");
+            logger.warning("[Config] discord.guild-id is not configured.");
         }
         if (isPlaceholder(announcementChannelId)) {
-            logger.warning("[Config] discord.channels.announcements 가 설정되지 않았습니다.");
+            logger.warning("[Config] discord.channels.announcements is not configured.");
         }
         if (isPlaceholder(successionChannelId)) {
-            logger.warning("[Config] discord.channels.succession 이 설정되지 않았습니다.");
+            logger.warning("[Config] discord.channels.succession is not configured.");
         }
         for (Rank rank : Rank.values()) {
             if (isPlaceholder(roleIds.get(rank))) {
-                logger.warning("[Config] discord.roles." + rank.getConfigKey() + " 가 설정되지 않았습니다.");
+                logger.warning("[Config] discord.roles." + rank.getConfigKey() + " is not configured.");
             }
         }
     }

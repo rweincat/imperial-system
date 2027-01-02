@@ -1,5 +1,5 @@
 # ImperialSystem Configuration Template
-# 주의: 실제 Bot 토큰이 입력된 config.yml은 절대 Git 저장소에 커밋하지 마세요.
+# Warning: Never commit a config.yml containing your real Discord Bot token to Git.
 
 discord:
   enabled: true
@@ -16,11 +16,17 @@ discord:
     subject: "SUBJECT_ROLE_ID"
     serf: "SERF_ROLE_ID"
 
+# Language is persisted in data.db:
+# - Fresh installs default to English (en).
+# - Existing upgraded databases automatically stay in Korean (ko).
+# - Admins can switch anytime with `!language en` / `!language ko` (or `/imperial language en|ko`).
+
 verification:
   enabled: true
   code-expiration-minutes: 5
   default-rank: SUBJECT
-  # false: 접속 중인 미인증 계정을 `!마크 <닉네임>`으로 즉시 연동 / true: `/제국 인증` 6자리 코드 필수
+  # false: link online unverified accounts immediately via `!link <username>` (or `!마크 <닉네임>`)
+  # true: require a 6-digit one-time code from `/imperial verify`
   require-game-code: false
   max-failed-attempts: 5
   lockout-minutes: 5
@@ -86,7 +92,7 @@ location:
   interval-minutes: 60
   coordinate-precision: BLOCK
   public-announcement: true
-  timezone: Asia/Seoul
+  timezone: UTC
 
 nametag:
   enabled: true
@@ -99,7 +105,7 @@ nametag:
 
 registry:
   enabled: true
-  channel-name: "제국-인원명부"
+  channel-name: "imperial-registry"
   auto-create: true
   update-interval-minutes: 5
   update-immediately-on-change: true

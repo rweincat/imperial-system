@@ -6,6 +6,7 @@ import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
 import pet.imperial.system.ImperialSystem;
 import pet.imperial.system.config.ConfigManager;
+import pet.imperial.system.i18n.I18n;
 import pet.imperial.system.ranks.Rank;
 import pet.imperial.system.util.MessageFormatter;
 
@@ -101,7 +102,7 @@ public class DiscordRoleManager {
             markSelfModifying(discordId);
             guild.modifyMemberRoles(member, List.of(), toRemove).complete();
         } catch (Exception ex) {
-            logger.warning("[DiscordRole] 미연동 사용자 계급 역할 제거 실패 (" + discordId + "): " + ex.getMessage());
+            logger.warning("[DiscordRole] Failed to remove managed roles from unverified user (" + discordId + "): " + ex.getMessage());
         }
     }
 
@@ -132,39 +133,49 @@ public class DiscordRoleManager {
     public RoleSyncResult syncMemberRankDetailed(String discordId, Rank targetRank, int tsarGeneration) {
         DiscordManager discord = plugin.getDiscordManager();
         if (discord == null || !discord.isReady()) {
-            return RoleSyncResult.fail("Discord 봇이 아직 연결되지 않았습니다.");
+            return RoleSyncResult.fail(I18n.text(
+                    "The Discord bot is not connected yet.",
+                    "Discord 봇이 아직 연결되지 않았습니다."));
         }
         if (discordId == null || !ConfigManager.isValidSnowflake(discordId)) {
-            return RoleSyncResult.fail("연동된 Discord ID가 올바르지 않습니다.");
+            return RoleSyncResult.fail(I18n.text(
+                    "The linked Discord user ID is invalid.",
+                    "연동된 Discord ID가 올바르지 않습니다."));
         }
         Guild guild = discord.getGuild();
         if (guild == null) {
-            return RoleSyncResult.fail("config.yml의 discord.guild-id에 해당하는 서버를 찾을 수 없습니다.");
+            return RoleSyncResult.fail(I18n.text(
+                    "Guild matching `discord.guild-id` in config.yml was not found.",
+                    "config.yml의 discord.guild-id에 해당하는 서버를 찾을 수 없습니다."));
         }
         Member self = guild.getSelfMember();
         if (!self.hasPermission(Permission.MANAGE_ROLES)) {
-            String msg = "봇에 역할 관리(Manage Roles) 권한이 없습니다.";
-            logger.warning("[DiscordRole] " + msg);
-            return RoleSyncResult.fail(msg);
+            logger.warning("[DiscordRole] Bot is missing Manage Roles permission.");
+            return RoleSyncResult.fail(I18n.text(
+                    "The bot is missing the **Manage Roles** permission.",
+                    "봇에 역할 관리(Manage Roles) 권한이 없습니다."));
         }
 
         String roleId = configManager.getRoleId(targetRank);
         if (!ConfigManager.isValidSnowflake(roleId)) {
-            String msg = "config.yml의 `discord.roles." + targetRank.getConfigKey() + "` 값이 올바른 역할 ID(숫자)가 아닙니다. (현재 값: `" + roleId + "`)";
-            logger.warning("[DiscordRole] " + msg);
-            return RoleSyncResult.fail(msg);
+            logger.warning("[DiscordRole] Invalid role ID in config.yml for discord.roles." + targetRank.getConfigKey() + ": " + roleId);
+            return RoleSyncResult.fail(I18n.text(
+                    "`discord.roles." + targetRank.getConfigKey() + "` in config.yml is not a valid numeric role ID (current: `" + roleId + "`).",
+                    "config.yml의 `discord.roles." + targetRank.getConfigKey() + "` 값이 올바른 역할 ID(숫자)가 아닙니다. (현재 값: `" + roleId + "`)"));
         }
 
         Role desiredRole = guild.getRoleById(roleId);
         if (desiredRole == null) {
-            String msg = "Discord 서버에서 **" + targetRank.getDisplayName() + "** 역할(ID: `" + roleId + "`)을 찾을 수 없습니다.";
-            logger.warning("[DiscordRole] " + msg);
-            return RoleSyncResult.fail(msg);
+            logger.warning("[DiscordRole] Role not found in guild for " + targetRank.name() + " (ID: " + roleId + ")");
+            return RoleSyncResult.fail(I18n.text(
+                    "Could not find the **" + targetRank.getDisplayName() + "** role (ID: `" + roleId + "`) in this Discord server.",
+                    "Discord 서버에서 **" + targetRank.getDisplayName() + "** 역할(ID: `" + roleId + "`)을 찾을 수 없습니다."));
         }
         if (!self.canInteract(desiredRole)) {
-            String msg = "봇 역할 위치가 **" + desiredRole.getName() + "** 역할보다 낮습니다. 서버 설정 → 역할에서 봇 역할을 계급 역할들 위로 올려주세요.";
-            logger.warning("[DiscordRole] " + msg);
-            return RoleSyncResult.fail(msg);
+            logger.warning("[DiscordRole] Bot role hierarchy is below " + desiredRole.getName());
+            return RoleSyncResult.fail(I18n.text(
+                    "The bot's role is positioned below **" + desiredRole.getName() + "**. Move the bot role above all rank roles in Server Settings → Roles.",
+                    "봇 역할 위치가 **" + desiredRole.getName() + "** 역할보다 낮습니다. 서버 설정 → 역할에서 봇 역할을 계급 역할들 위로 올려주세요."));
         }
 
         Map<Rank, Role> managedRoles = resolveManagedRoles(guild);
@@ -174,7 +185,7 @@ public class DiscordRoleManager {
                 member = guild.retrieveMemberById(discordId).complete();
             }
             if (member == null) {
-                logger.warning("[DiscordRole] Discord 서버에서 사용자를 찾을 수 없습니다: " + discordId);
+                logger.warning("[DiscordRole] User not found in Discord guild: " + discordId);
                 return RoleSyncResult.ok(); // Do not endlessly retry users who left the server
             }
 
@@ -200,51 +211,65 @@ public class DiscordRoleManager {
 
             markSelfModifying(discordId);
             guild.modifyMemberRoles(member, toAdd, toRemove).complete();
-            logger.info("[DiscordRole] 역할 지급/동기화 완료: " + discordId + " -> " + desiredRole.getName());
+            logger.info("[DiscordRole] Synced role: " + discordId + " -> " + desiredRole.getName());
             return RoleSyncResult.ok();
         } catch (Exception ex) {
-            String msg = "역할 동기화 중 Discord 오류: " + ex.getMessage();
-            logger.warning("[DiscordRole] 역할 동기화 실패 (" + discordId + " -> " + targetRank + "): " + ex.getMessage());
-            return RoleSyncResult.fail(msg);
+            logger.warning("[DiscordRole] Failed to sync role (" + discordId + " -> " + targetRank + "): " + ex.getMessage());
+            return RoleSyncResult.fail(I18n.text(
+                    "Discord error during role sync: ",
+                    "역할 동기화 중 Discord 오류: ") + ex.getMessage());
         }
     }
 
     public String buildRoleDiagnosticReport() {
         DiscordManager discord = plugin.getDiscordManager();
         if (discord == null || !discord.isReady()) {
-            return "❌ Discord 봇이 아직 연결되지 않았습니다.";
+            return I18n.text("❌ The Discord bot is not connected yet.", "❌ Discord 봇이 아직 연결되지 않았습니다.");
         }
         Guild guild = discord.getGuild();
         if (guild == null) {
-            return "❌ `discord.guild-id`에 해당하는 서버를 찾을 수 없습니다.";
+            return I18n.text(
+                    "❌ Guild matching `discord.guild-id` was not found.",
+                    "❌ `discord.guild-id`에 해당하는 서버를 찾을 수 없습니다.");
         }
         Member self = guild.getSelfMember();
         boolean hasManageRoles = self.hasPermission(Permission.MANAGE_ROLES);
         Role highestBotRole = self.getRoles().isEmpty() ? null : self.getRoles().get(0);
 
         StringBuilder sb = new StringBuilder();
-        sb.append("• Manage Roles 권한: ").append(hasManageRoles ? "✅ 있음" : "❌ 없음").append("\n");
-        sb.append("• 봇 최고 역할: ").append(highestBotRole != null
-                ? "**" + highestBotRole.getName() + "** (위치 " + highestBotRole.getPosition() + ")"
-                : "없음").append("\n\n");
+        sb.append(I18n.text("• Manage Roles permission: ", "• Manage Roles 권한: "))
+                .append(hasManageRoles ? I18n.text("✅ Granted", "✅ 있음") : I18n.text("❌ Missing", "❌ 없음"))
+                .append("\n");
+        sb.append(I18n.text("• Highest bot role: ", "• 봇 최고 역할: "))
+                .append(highestBotRole != null
+                        ? "**" + highestBotRole.getName() + "** (" + I18n.text("pos ", "위치 ") + highestBotRole.getPosition() + ")"
+                        : I18n.none())
+                .append("\n\n");
 
         for (Rank rank : Rank.values()) {
             String id = configManager.getRoleId(rank);
             if (!ConfigManager.isValidSnowflake(id)) {
                 sb.append("• **").append(rank.getDisplayName()).append("** (`discord.roles.")
-                        .append(rank.getConfigKey()).append("`): ❌ ID 형식 오류 (`").append(id).append("`)\n");
+                        .append(rank.getConfigKey()).append("`): ")
+                        .append(I18n.text("❌ Invalid ID format", "❌ ID 형식 오류"))
+                        .append(" (`").append(id).append("`)\n");
                 continue;
             }
             Role role = guild.getRoleById(id);
             if (role == null) {
                 sb.append("• **").append(rank.getDisplayName()).append("** (`").append(id)
-                        .append("`): ❌ 서버에 없는 역할 ID\n");
+                        .append("`): ")
+                        .append(I18n.text("❌ Role ID not found in guild", "❌ 서버에 없는 역할 ID"))
+                        .append("\n");
                 continue;
             }
             boolean canInteract = self.canInteract(role);
             sb.append("• **").append(rank.getDisplayName()).append("** → @").append(role.getName())
-                    .append(" (위치 ").append(role.getPosition()).append("): ")
-                    .append(canInteract ? "✅ 지급 가능" : "❌ 봇 역할이 이 역할보다 낮음").append("\n");
+                    .append(" (").append(I18n.text("pos ", "위치 ")).append(role.getPosition()).append("): ")
+                    .append(canInteract
+                            ? I18n.text("✅ Assignable", "✅ 지급 가능")
+                            : I18n.text("❌ Bot role is below this role", "❌ 봇 역할이 이 역할보다 낮음"))
+                    .append("\n");
         }
         return sb.toString().trim();
     }
@@ -286,12 +311,12 @@ public class DiscordRoleManager {
         }
         Role tsarRole = guild.getRoleById(tsarRoleId);
         if (tsarRole == null) {
-            logger.warning("[DiscordRole] 차르 역할을 찾을 수 없습니다: " + tsarRoleId);
+            logger.warning("[DiscordRole] Tsar role not found: " + tsarRoleId);
             return false;
         }
         Member self = guild.getSelfMember();
         if (!self.hasPermission(Permission.MANAGE_ROLES) || !self.canInteract(tsarRole)) {
-            logger.warning("[DiscordRole] 차르 역할 이름을 변경할 권한/위치가 부족합니다.");
+            logger.warning("[DiscordRole] Insufficient permission or hierarchy to rename Tsar role.");
             return false;
         }
 
@@ -301,10 +326,10 @@ public class DiscordRoleManager {
 
         try {
             tsarRole.getManager().setName(desiredName).complete();
-            logger.info("[DiscordRole] 차르 역할 이름 갱신 완료: " + desiredName);
+            logger.info("[DiscordRole] Updated Tsar role name: " + desiredName);
             return true;
         } catch (Exception ex) {
-            logger.warning("[DiscordRole] 차르 역할 이름 변경 실패: " + ex.getMessage());
+            logger.warning("[DiscordRole] Failed to rename Tsar role: " + ex.getMessage());
             return false;
         }
     }

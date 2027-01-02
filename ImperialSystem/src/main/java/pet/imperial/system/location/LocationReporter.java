@@ -12,6 +12,7 @@ import pet.imperial.system.database.PlayerRepository;
 import pet.imperial.system.database.model.ImperialState;
 import pet.imperial.system.database.model.ImperialState.ThroneStatus;
 import pet.imperial.system.database.model.PlayerRecord;
+import pet.imperial.system.i18n.I18n;
 import pet.imperial.system.util.MessageFormatter;
 import pet.imperial.system.util.TimeUtil;
 
@@ -96,9 +97,11 @@ public class LocationReporter {
                         current.addPotionEffect(new PotionEffect(
                                 PotionEffectType.GLOWING, 100, 0, false, false, true));
                     }
-                    Bukkit.broadcast(MessageFormatter.warn(
+                    Bukkit.broadcast(MessageFormatter.warn(I18n.text(
+                            "Tsar Location: " + mcName + " — X " + x + " / Y " + y + " / Z " + z
+                                    + " (" + dimension + ") · Glowing for 5s",
                             "차르 위치: " + mcName + " — X " + x + " / Y " + y + " / Z " + z
-                                    + " (" + dimension + ") · 5초간 발광"));
+                                    + " (" + dimension + ") · 5초간 발광")));
                 });
             });
         });

@@ -1,5 +1,7 @@
 package pet.imperial.system.database.model;
 
+import pet.imperial.system.i18n.Language;
+
 import java.util.UUID;
 
 public record ImperialState(
@@ -9,7 +11,8 @@ public record ImperialState(
         VacancyReason vacancyReason,
         String registryChannelId,
         String registryMessageId,
-        long lastLocationReport
+        long lastLocationReport,
+        Language language
 ) {
     public enum ThroneStatus {
         OCCUPIED,
@@ -23,6 +26,6 @@ public record ImperialState(
     }
 
     public static ImperialState initial(int firstGeneration) {
-        return new ImperialState(null, Math.max(0, firstGeneration - 1), ThroneStatus.VACANT, VacancyReason.NONE, null, null, 0L);
+        return new ImperialState(null, Math.max(0, firstGeneration - 1), ThroneStatus.VACANT, VacancyReason.NONE, null, null, 0L, Language.EN);
     }
 }

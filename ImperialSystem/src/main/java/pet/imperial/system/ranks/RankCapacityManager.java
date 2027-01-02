@@ -38,10 +38,6 @@ public class RankCapacityManager {
     }
 
     public String describeCapacity(Rank rank, int currentCount) {
-        int max = getMaxMembers(rank);
-        if (max < 0) {
-            return currentCount + "명 (무제한)";
-        }
-        return currentCount + "/" + max + "명";
+        return pet.imperial.system.i18n.I18n.capacityText(currentCount, getMaxMembers(rank));
     }
 }

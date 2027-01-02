@@ -1,12 +1,11 @@
 <div align="center">
 
-# 👑 ImperialSystem
+# ImperialSystem
 
-**러시아 제국 군주제 · 신분제 기반 Minecraft Paper 플러그인 & 내장 Discord 봇**
+**Minecraft Paper 1.21.4 plugin with an embedded Discord bot for imperial ranks, throne succession, location broadcasts, and RGB nametags**
 
-실제 마인크래프트 플러그인 프로젝트는 [`./ImperialSystem/`](./ImperialSystem/) 폴더 안에 들어 있으며,  
-빌드 · Discord 봇 설정 · 서버 적용 · 명령어 · 문제 해결까지 상세 가이드는  
-**[`ImperialSystem/README.md`](./ImperialSystem/README.md)**에서 바로 확인하실 수 있습니다.
+The plugin project lives in [`./ImperialSystem/`](./ImperialSystem/).  
+See **[`ImperialSystem/README.md`](./ImperialSystem/README.md)** for full build, Discord setup, commands, language switching, and troubleshooting docs.
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
 ![Paper](https://img.shields.io/badge/Paper-1.21.4-2B2D42?style=flat-square)
@@ -17,34 +16,35 @@
 
 ---
 
-## 빠른 시작
+## Quick Start
 
-1. **JAR 빌드**
+1. **Build the JAR**
    ```bash
    cd ImperialSystem
    gradle shadowJar
-   # 산출물: ImperialSystem/build/libs/ImperialSystem-1.0.0.jar
+   # Output: ImperialSystem/build/libs/ImperialSystem-1.0.0.jar
    ```
-   > GitHub Actions로 자동 빌드하려면 `ImperialSystem/` **안의 내용물**을 새 저장소 루트에 올려 주세요.
+   > For GitHub Actions builds, push the **contents** of `ImperialSystem/` to your repository root.
 
-2. **Discord 봇 준비**
-   - [Discord Developer Portal](https://discord.com/developers/applications)에서 봇 생성 → **토큰 발급**
-   - `SERVER MEMBERS INTENT` & `MESSAGE CONTENT INTENT` **ON**
-   - 권한: `View Channels`, `Send Messages`, `Embed Links`, `Read Message History`, `Manage Roles`, `Manage Channels`
-   - 서버에서 **봇 역할 위치를 4개 계급 역할(`차르`, `귀족`, `신민`, `농노`)보다 위**로 배치
+2. **Configure the Discord Bot**
+   - Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications) and copy its token.
+   - Enable `SERVER MEMBERS INTENT` and `MESSAGE CONTENT INTENT`.
+   - Permissions: `View Channels`, `Send Messages`, `Embed Links`, `Read Message History`, `Manage Roles`, `Manage Channels`.
+   - Position the bot role **above** the 4 rank roles (`Tsar`, `Noble`, `Subject`, `Serf`).
 
-3. **Paper 서버 적용**
-   - `ImperialSystem-1.0.0.jar`를 `plugins/` 폴더에 넣고 1회 실행 후 종료
-   - `plugins/ImperialSystem/config.yml`에 토큰 · 서버 ID · 채널 ID(2개) · 역할 ID(4개) 입력 후 재시작
+3. **Install on Paper**
+   - Put `ImperialSystem-1.0.0.jar` in `plugins/`, start and stop once.
+   - Fill in `plugins/ImperialSystem/config.yml` (token, guild ID, 2 channel IDs, 4 role IDs) and restart.
 
-4. **최초 연동 및 세팅**
-   - 마인크래프트 접속 상태로 Discord `!마크 <닉네임>` *(코드 방식은 `require-game-code: true`)*
-   - 관리자: `!임명 차르 @사용자`, `!리스트`
+4. **Link & Switch Language**
+   - Link while online in Discord: `!link <MinecraftName>` *(code mode: set `require-game-code: true`)*
+   - Admin setup: `!appoint tsar @user`, `!list`
+   - Language: Fresh installs default to **English (`en`)**; existing upgraded databases stay **Korean (`ko`)**. Switch anytime with `!language en` / `!language ko` (or `/imperial language en|ko`).
 
 ---
 
-## 문서 바로가기
+## Documentation
 
-- 📘 **전체 상세 README (설치 · 명령어 · 문제 해결)**: [`ImperialSystem/README.md`](./ImperialSystem/README.md)
-- 🛠️ **Discord / 서버 상세 설정 가이드**: [`ImperialSystem/docs/SETUP.md`](./ImperialSystem/docs/SETUP.md)
-- 📋 **기획서 및 설계 결정 기록**: [`ImperialSystem/SPEC.md`](./ImperialSystem/SPEC.md)
+- **Full README**: [`ImperialSystem/README.md`](./ImperialSystem/README.md)
+- **Setup Guide**: [`ImperialSystem/docs/SETUP.md`](./ImperialSystem/docs/SETUP.md)
+- **Specification**: [`ImperialSystem/SPEC.md`](./ImperialSystem/SPEC.md)

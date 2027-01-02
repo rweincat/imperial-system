@@ -2,22 +2,22 @@ name: ImperialSystem
 version: '${version}'
 main: pet.imperial.system.ImperialSystem
 api-version: '1.21'
-description: Russian Imperial hierarchy, throne succession, and embedded Discord integration.
+description: Imperial hierarchy, throne succession, and embedded Discord bot integration.
 authors:
   - ImperialSystem
 
 commands:
-  제국:
-    description: 제국 계정 인증 및 상태 확인 명령어
-    usage: /제국 인증
+  imperial:
+    description: Imperial account verification, status, and language command
+    usage: /imperial <verify|info|language>
     aliases:
-      - imperial
       - imp
+      - 제국
 
 permissions:
   imperial.verify:
-    description: Discord 계정 연동 인증 코드 발급 권한
+    description: Permission to issue a Discord account verification code
     default: true
   imperial.admin:
-    description: 제국 관리자 명령어 권한
+    description: Permission to execute imperial administrator commands
     default: op

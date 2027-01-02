@@ -38,13 +38,13 @@ public class DiscordManager {
 
     public boolean start() {
         if (!configManager.isDiscordEnabled()) {
-            logger.info("[Discord] 설정에 의해 Discord 봇을 시작하지 않습니다.");
+            logger.info("[Discord] Discord bot is disabled in configuration.");
             permanentlyDisabled = true;
             return false;
         }
         String token = configManager.getDiscordToken();
         if (ConfigManager.isPlaceholder(token)) {
-            logger.warning("[Discord] Bot 토큰이 설정되지 않았습니다. Minecraft 기능은 계속 작동합니다.");
+            logger.warning("[Discord] Bot token is not configured. Minecraft features will continue to run.");
             permanentlyDisabled = true;
             return false;
         }
@@ -69,17 +69,17 @@ public class DiscordManager {
 
             this.jda.awaitReady();
             verifyConfiguration();
-            logger.info("[Discord] 봇 로그인 완료.");
+            logger.info("[Discord] Bot connected and ready.");
             return true;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            logger.warning("[Discord] 봇 초기화 대기 중 인터럽트 발생.");
+            logger.warning("[Discord] Interrupted while waiting for bot startup.");
             return false;
         } catch (Exception ex) {
             // Avoid accidentally dumping token strings if an exception echoes config
-            logger.warning("[Discord] 봇 연결 실패 (" + ex.getClass().getSimpleName() + "): "
+            logger.warning("[Discord] Bot connection failed (" + ex.getClass().getSimpleName() + "): "
                     + sanitizeError(ex.getMessage(), token)
-                    + " — Minecraft 서버는 정상 유지되며 주기적으로 재연결을 시도합니다.");
+                    + " — Minecraft server stays online and will retry periodically.");
             shutdown();
             return false;
         } finally {
@@ -98,28 +98,28 @@ public class DiscordManager {
     private void verifyConfiguration() {
         Guild guild = getGuild();
         if (guild == null) {
-            logger.warning("[Discord] 설정된 Guild ID(" + configManager.getDiscordGuildId() + ")를 찾을 수 없습니다.");
+            logger.warning("[Discord] Configured guild ID (" + configManager.getDiscordGuildId() + ") was not found.");
             return;
         }
         String announcementId = configManager.getAnnouncementChannelId();
         if (!ConfigManager.isValidSnowflake(announcementId) || guild.getTextChannelById(announcementId) == null) {
-            logger.warning("[Discord] 공지 채널 ID가 유효하지 않습니다: " + announcementId);
+            logger.warning("[Discord] Invalid announcement channel ID: " + announcementId);
         }
         String successionId = configManager.getSuccessionChannelId();
         if (!ConfigManager.isValidSnowflake(successionId) || guild.getTextChannelById(successionId) == null) {
-            logger.warning("[Discord] 왕위 계승 채널 ID가 유효하지 않습니다: " + successionId);
+            logger.warning("[Discord] Invalid succession channel ID: " + successionId);
         }
         for (Rank rank : Rank.values()) {
             String roleId = configManager.getRoleId(rank);
             if (!ConfigManager.isValidSnowflake(roleId) || guild.getRoleById(roleId) == null) {
-                logger.warning("[Discord] 계급 역할 ID가 유효하지 않습니다: " + rank.name() + " (" + roleId + ")");
+                logger.warning("[Discord] Invalid rank role ID: " + rank.name() + " (" + roleId + ")");
             }
         }
         // Load guild members so cached guild membership checks work reliably
         guild.loadMembers().onSuccess(members ->
-                logger.info("[Discord] 서버 멤버 캐시 로드 완료: " + members.size() + "명")
+                logger.info("[Discord] Loaded guild member cache: " + members.size() + " member(s).")
         ).onError(err ->
-                logger.warning("[Discord] 서버 멤버 캐시 로드 실패: " + err.getMessage())
+                logger.warning("[Discord] Failed to load guild member cache: " + err.getMessage())
         );
     }
 
@@ -165,7 +165,7 @@ public class DiscordManager {
             Thread.currentThread().interrupt();
             current.shutdownNow();
         } catch (Exception ex) {
-            logger.warning("[Discord] 봇 종료 중 예외: " + ex.getMessage());
+            logger.warning("[Discord] Error during bot shutdown: " + ex.getMessage());
         } finally {
             this.jda = null;
         }
@@ -178,7 +178,7 @@ public class DiscordManager {
 
     private String sanitizeError(String msg, String token) {
         if (msg == null) {
-            return "원인 불명";
+            return "Unknown error";
         }
         if (token != null && !token.isEmpty()) {
             return msg.replace(token, "[REDACTED]");

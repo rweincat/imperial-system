@@ -11,6 +11,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.projectiles.ProjectileSource;
+import pet.imperial.system.i18n.I18n;
 
 import java.util.UUID;
 
@@ -34,7 +35,7 @@ public class DeathCauseResolver {
                     true,
                     directKiller.getUniqueId(),
                     directKiller.getName(),
-                    directKiller.getName() + "와의 전투 중 붕어"
+                    combatDeath(directKiller.getName())
             );
         }
 
@@ -48,7 +49,7 @@ public class DeathCauseResolver {
                         true,
                         causingPlayer.getUniqueId(),
                         causingPlayer.getName(),
-                        causingPlayer.getName() + "와의 전투 중 붕어"
+                        combatDeath(causingPlayer.getName())
                 );
             }
             Entity direct = source.getDirectEntity();
@@ -58,12 +59,12 @@ public class DeathCauseResolver {
                         true,
                         directPlayer.getUniqueId(),
                         directPlayer.getName(),
-                        directPlayer.getName() + "와의 전투 중 붕어"
+                        combatDeath(directPlayer.getName())
                 );
             }
             DamageType damageType = source.getDamageType();
             if (damageType == DamageType.HOT_FLOOR || damageType == DamageType.CAMPFIRE) {
-                return new Resolution(false, null, null, "화염의 재앙");
+                return new Resolution(false, null, null, I18n.text("Fire / Lava", "화염 / 용암"));
             }
         }
 
@@ -76,38 +77,42 @@ public class DeathCauseResolver {
                         true,
                         damagerPlayer.getUniqueId(),
                         damagerPlayer.getName(),
-                        damagerPlayer.getName() + "와의 전투 중 붕어"
+                        combatDeath(damagerPlayer.getName())
                 );
             }
             Entity damager = byEntity.getDamager();
             if (damager instanceof LivingEntity || damager instanceof Projectile) {
-                return new Resolution(false, null, null, "야수 또는 적대적 생명체의 습격");
+                return new Resolution(false, null, null, I18n.text("Slain by mob", "몬스터 / 적대적 생명체 처치"));
             }
         }
 
         if (lastDamage == null) {
-            return new Resolution(false, null, null, "불의의 사고");
+            return new Resolution(false, null, null, I18n.text("Accident", "불의의 사고"));
         }
 
         String label = switch (lastDamage.getCause()) {
-            case FALL -> "불의의 추락 사고";
-            case LAVA, FIRE, FIRE_TICK -> "화염의 재앙";
-            case DROWNING -> "수난";
-            case BLOCK_EXPLOSION, ENTITY_EXPLOSION -> "폭발 사고";
-            case VOID -> "공허의 재앙";
-            case STARVATION -> "기력 쇠진";
-            case MAGIC, POISON, WITHER, DRAGON_BREATH, SONIC_BOOM -> "마법 및 사술의 피해";
-            case ENTITY_ATTACK, ENTITY_SWEEP_ATTACK, PROJECTILE -> "야수 또는 적대적 생명체의 습격";
-            case SUFFOCATION, CRAMMING -> "질식 사고";
-            case LIGHTNING -> "낙뢰 사고";
-            case FREEZE -> "동상 사고";
-            case FLY_INTO_WALL -> "충돌 사고";
-            case THORNS -> "반격 피해";
-            case FALLING_BLOCK -> "낙하물 사고";
-            default -> "불의의 사고";
+            case FALL -> I18n.text("Fall damage", "추락사");
+            case LAVA, FIRE, FIRE_TICK -> I18n.text("Fire / Lava", "화염 / 용암");
+            case DROWNING -> I18n.text("Drowning", "익사");
+            case BLOCK_EXPLOSION, ENTITY_EXPLOSION -> I18n.text("Explosion", "폭발");
+            case VOID -> I18n.text("Void", "공허");
+            case STARVATION -> I18n.text("Starvation", "아사");
+            case MAGIC, POISON, WITHER, DRAGON_BREATH, SONIC_BOOM -> I18n.text("Magic / Effect", "마법 / 상태이상");
+            case ENTITY_ATTACK, ENTITY_SWEEP_ATTACK, PROJECTILE -> I18n.text("Slain by mob", "몬스터 / 적대적 생명체 처치");
+            case SUFFOCATION, CRAMMING -> I18n.text("Suffocation", "질식");
+            case LIGHTNING -> I18n.text("Lightning", "낙뢰");
+            case FREEZE -> I18n.text("Freezing", "동사");
+            case FLY_INTO_WALL -> I18n.text("Kinetic energy", "충돌사");
+            case THORNS -> I18n.text("Thorns", "가시 반사");
+            case FALLING_BLOCK -> I18n.text("Falling block", "낙하물");
+            default -> I18n.text("Accident", "불의의 사고");
         };
 
         return new Resolution(false, null, null, label);
+    }
+
+    private String combatDeath(String killerName) {
+        return I18n.text("Killed by " + killerName, killerName + "와의 전투 중 사망");
     }
 
     private Player extractPlayerAttacker(Entity entity) {

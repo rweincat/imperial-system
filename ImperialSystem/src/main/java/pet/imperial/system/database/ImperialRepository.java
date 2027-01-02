@@ -3,6 +3,7 @@ package pet.imperial.system.database;
 import pet.imperial.system.database.model.ImperialState;
 import pet.imperial.system.database.model.ImperialState.ThroneStatus;
 import pet.imperial.system.database.model.ImperialState.VacancyReason;
+import pet.imperial.system.i18n.Language;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -32,6 +33,7 @@ public class ImperialRepository {
                 UUID tsarUuid = (tsarStr == null || tsarStr.isBlank()) ? null : UUID.fromString(tsarStr);
                 ThroneStatus status = parseThroneStatus(rs.getString("throne_status"));
                 VacancyReason reason = parseVacancyReason(rs.getString("vacancy_reason"));
+                Language language = Language.parseOrDefault(rs.getString("language"), Language.EN);
                 return new ImperialState(
                         tsarUuid,
                         rs.getInt("tsar_generation"),
@@ -39,7 +41,8 @@ public class ImperialRepository {
                         reason,
                         rs.getString("registry_channel_id"),
                         rs.getString("registry_message_id"),
-                        rs.getLong("last_location_report")
+                        rs.getLong("last_location_report"),
+                        language
                 );
             }
         }
@@ -101,6 +104,17 @@ public class ImperialRepository {
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE imperial_state SET last_location_report = ? WHERE id = 1")) {
                 ps.setLong(1, epochMillis);
+                ps.executeUpdate();
+            }
+        });
+    }
+
+    public void updateLanguage(Language language) {
+        Language safe = language == null ? Language.EN : language;
+        db.execute(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE imperial_state SET language = ? WHERE id = 1")) {
+                ps.setString(1, safe.getCode());
                 ps.executeUpdate();
             }
         });

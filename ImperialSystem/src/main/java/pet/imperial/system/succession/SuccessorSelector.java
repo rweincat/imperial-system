@@ -57,7 +57,7 @@ public class SuccessorSelector {
 
     public List<UUID> snapshotOnlinePlayerUuids() {
         if (!Bukkit.isPrimaryThread()) {
-            throw new IllegalStateException("snapshotOnlinePlayerUuids 는 Paper 메인 스레드에서만 호출해야 합니다.");
+            throw new IllegalStateException("snapshotOnlinePlayerUuids must be called on the Paper main thread.");
         }
         List<UUID> list = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
